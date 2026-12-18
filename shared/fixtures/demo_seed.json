@@ -1,0 +1,2003 @@
+{
+  "seed": 42,
+  "event": {
+    "event_id": "default",
+    "event_version": 1,
+    "event_seed": 42,
+    "title": "Winter Shaadi — Sharma & Verma",
+    "hall": {
+      "width": 1200.0,
+      "height": 840.0,
+      "tables": [
+        {
+          "id": "T01",
+          "label": "Table 1",
+          "x": 135.0,
+          "y": 140.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 61
+        },
+        {
+          "id": "T02",
+          "label": "Table 2",
+          "x": 270.0,
+          "y": 140.0,
+          "capacity": 10,
+          "accessible": true,
+          "wheelchair_capacity": 2,
+          "comfort": 99
+        },
+        {
+          "id": "T03",
+          "label": "Table 3",
+          "x": 405.0,
+          "y": 140.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 72
+        },
+        {
+          "id": "T04",
+          "label": "Table 4",
+          "x": 540.0,
+          "y": 140.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 58
+        },
+        {
+          "id": "T05",
+          "label": "Table 5",
+          "x": 675.0,
+          "y": 140.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 58
+        },
+        {
+          "id": "T06",
+          "label": "Table 6",
+          "x": 810.0,
+          "y": 140.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 68
+        },
+        {
+          "id": "T07",
+          "label": "Table 7",
+          "x": 945.0,
+          "y": 140.0,
+          "capacity": 10,
+          "accessible": true,
+          "wheelchair_capacity": 2,
+          "comfort": 74
+        },
+        {
+          "id": "T08",
+          "label": "Table 8",
+          "x": 1080.0,
+          "y": 140.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 58
+        },
+        {
+          "id": "T09",
+          "label": "Table 9",
+          "x": 135.0,
+          "y": 275.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 62
+        },
+        {
+          "id": "T10",
+          "label": "Table 10",
+          "x": 270.0,
+          "y": 275.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 100
+        },
+        {
+          "id": "T11",
+          "label": "Table 11",
+          "x": 405.0,
+          "y": 275.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 75
+        },
+        {
+          "id": "T12",
+          "label": "Table 12",
+          "x": 540.0,
+          "y": 275.0,
+          "capacity": 10,
+          "accessible": true,
+          "wheelchair_capacity": 2,
+          "comfort": 58
+        },
+        {
+          "id": "T13",
+          "label": "Table 13",
+          "x": 675.0,
+          "y": 275.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 58
+        },
+        {
+          "id": "T14",
+          "label": "Table 14",
+          "x": 810.0,
+          "y": 275.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 87
+        },
+        {
+          "id": "T15",
+          "label": "Table 15",
+          "x": 945.0,
+          "y": 275.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 100
+        },
+        {
+          "id": "T16",
+          "label": "Table 16",
+          "x": 1080.0,
+          "y": 275.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 61
+        },
+        {
+          "id": "T17",
+          "label": "Table 17",
+          "x": 135.0,
+          "y": 410.0,
+          "capacity": 10,
+          "accessible": true,
+          "wheelchair_capacity": 2,
+          "comfort": 55
+        },
+        {
+          "id": "T18",
+          "label": "Table 18",
+          "x": 270.0,
+          "y": 410.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 59
+        },
+        {
+          "id": "T19",
+          "label": "Table 19",
+          "x": 405.0,
+          "y": 410.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 57
+        },
+        {
+          "id": "T20",
+          "label": "Table 20",
+          "x": 540.0,
+          "y": 410.0,
+          "capacity": 10,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 53
+        },
+        {
+          "id": "T21",
+          "label": "Table 21",
+          "x": 675.0,
+          "y": 410.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 54
+        },
+        {
+          "id": "T22",
+          "label": "Table 22",
+          "x": 810.0,
+          "y": 410.0,
+          "capacity": 12,
+          "accessible": true,
+          "wheelchair_capacity": 2,
+          "comfort": 60
+        },
+        {
+          "id": "T23",
+          "label": "Table 23",
+          "x": 945.0,
+          "y": 410.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 62
+        },
+        {
+          "id": "T24",
+          "label": "Table 24",
+          "x": 1080.0,
+          "y": 410.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 56
+        },
+        {
+          "id": "T25",
+          "label": "Table 25",
+          "x": 135.0,
+          "y": 545.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 52
+        },
+        {
+          "id": "T26",
+          "label": "Table 26",
+          "x": 270.0,
+          "y": 545.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 52
+        },
+        {
+          "id": "T27",
+          "label": "Table 27",
+          "x": 405.0,
+          "y": 545.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 50
+        },
+        {
+          "id": "T28",
+          "label": "Table 28",
+          "x": 540.0,
+          "y": 545.0,
+          "capacity": 12,
+          "accessible": true,
+          "wheelchair_capacity": 2,
+          "comfort": 47
+        },
+        {
+          "id": "T29",
+          "label": "Table 29",
+          "x": 675.0,
+          "y": 545.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 48
+        },
+        {
+          "id": "T30",
+          "label": "Table 30",
+          "x": 810.0,
+          "y": 545.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 51
+        },
+        {
+          "id": "T31",
+          "label": "Table 31",
+          "x": 945.0,
+          "y": 545.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 52
+        },
+        {
+          "id": "T32",
+          "label": "Table 32",
+          "x": 1080.0,
+          "y": 545.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 52
+        },
+        {
+          "id": "T33",
+          "label": "Table 33",
+          "x": 135.0,
+          "y": 680.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 50
+        },
+        {
+          "id": "T34",
+          "label": "Table 34",
+          "x": 270.0,
+          "y": 680.0,
+          "capacity": 12,
+          "accessible": true,
+          "wheelchair_capacity": 2,
+          "comfort": 49
+        },
+        {
+          "id": "T35",
+          "label": "Table 35",
+          "x": 405.0,
+          "y": 680.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 44
+        },
+        {
+          "id": "T36",
+          "label": "Table 36",
+          "x": 540.0,
+          "y": 680.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 29
+        },
+        {
+          "id": "T37",
+          "label": "Table 37",
+          "x": 675.0,
+          "y": 680.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 31
+        },
+        {
+          "id": "T38",
+          "label": "Table 38",
+          "x": 810.0,
+          "y": 680.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 45
+        },
+        {
+          "id": "T39",
+          "label": "Table 39",
+          "x": 945.0,
+          "y": 680.0,
+          "capacity": 12,
+          "accessible": true,
+          "wheelchair_capacity": 2,
+          "comfort": 49
+        },
+        {
+          "id": "T40",
+          "label": "Table 40",
+          "x": 1080.0,
+          "y": 680.0,
+          "capacity": 12,
+          "accessible": false,
+          "wheelchair_capacity": 0,
+          "comfort": 50
+        }
+      ],
+      "heaters": [
+        {
+          "id": "H01",
+          "label": "Heater North-West",
+          "x": 300.0,
+          "y": 215.0,
+          "power": 100
+        },
+        {
+          "id": "H02",
+          "label": "Heater North-East",
+          "x": 900.0,
+          "y": 250.0,
+          "power": 95
+        }
+      ],
+      "entrances": [
+        {
+          "id": "E01",
+          "label": "Open Lawn Entrance",
+          "x": 600.0,
+          "y": 805.0,
+          "draught_power": 125
+        }
+      ]
+    },
+    "parties": [
+      {
+        "id": "P001",
+        "name": "Dadi Gupta & Family",
+        "size": 4,
+        "wheelchair_count": 1,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "elder",
+          "wheelchair",
+          "draught-sensitive"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P002",
+        "name": "Verma Uncle Ji",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "uncle"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P003",
+        "name": "Sharma Uncle Ji",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "uncle"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P004",
+        "name": "Nani & Nana Iyer",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "elder",
+          "draught-sensitive"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P005",
+        "name": "Iyer Infant Family",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "infant"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P006",
+        "name": "Khan Wheelchair Family",
+        "size": 3,
+        "wheelchair_count": 1,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "wheelchair"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P007",
+        "name": "Joshi Family with Wheelchair",
+        "size": 2,
+        "wheelchair_count": 1,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "wheelchair",
+          "draught-sensitive"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P008",
+        "name": "Bride's College Friends",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "friends"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P009",
+        "name": "Groom's College Friends",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "friends"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P010",
+        "name": "Mehta Grandparents",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "elder",
+          "draught-sensitive"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P011",
+        "name": "Rao Family with Twins",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "infant"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P012",
+        "name": "Trivedi Family",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P013",
+        "name": "Sood Family",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P014",
+        "name": "Kulkarni Family",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P015",
+        "name": "Bansal Family",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P016",
+        "name": "Patel Family",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P017",
+        "name": "Nair Family",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P018",
+        "name": "Desai Family",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P019",
+        "name": "Saxena Family",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P020",
+        "name": "Nair Family 2",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P021",
+        "name": "Bansal Family 2",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P022",
+        "name": "Desai Family 2",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P023",
+        "name": "Nair Family 3",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P024",
+        "name": "Jain Family",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P025",
+        "name": "Kulkarni Family 2",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P026",
+        "name": "Khanna Family",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P027",
+        "name": "Mehra Family",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P028",
+        "name": "Nair Family 4",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P029",
+        "name": "Nair Family 5",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P030",
+        "name": "Tiwari Family",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P031",
+        "name": "Kapoor Family",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P032",
+        "name": "Saxena Family 2",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P033",
+        "name": "Agarwal Family",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P034",
+        "name": "Mehra Family 2",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P035",
+        "name": "Pillai Family",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P036",
+        "name": "Gupta Family",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P037",
+        "name": "Rao Family",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "infant",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P038",
+        "name": "Khanna Family 2",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P039",
+        "name": "Khanna Family 3",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P040",
+        "name": "Malhotra Family",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P041",
+        "name": "Gupta Family 2",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P042",
+        "name": "Agarwal Family 2",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P043",
+        "name": "Rao Family 2",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P044",
+        "name": "Gandhi Family",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P045",
+        "name": "Bansal Family 3",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P046",
+        "name": "Patel Family 2",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P047",
+        "name": "Pillai Family 2",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P048",
+        "name": "Gupta Family 3",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P049",
+        "name": "Sood Family 2",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P050",
+        "name": "Sinha Family",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P051",
+        "name": "Jain Family 2",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P052",
+        "name": "Kulkarni Family 3",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P053",
+        "name": "Kulkarni Family 4",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P054",
+        "name": "Yadav Family",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P055",
+        "name": "Reddy Family",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P056",
+        "name": "Kapoor Family 2",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P057",
+        "name": "Bansal Family 4",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P058",
+        "name": "Gupta Family 4",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P059",
+        "name": "Mishra Family",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P060",
+        "name": "Sinha Family 2",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P061",
+        "name": "Sood Family 3",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P062",
+        "name": "Mishra Family 2",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P063",
+        "name": "Mehra Family 3",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P064",
+        "name": "Saxena Family 3",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P065",
+        "name": "Kapoor Family 3",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P066",
+        "name": "Saxena Family 4",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P067",
+        "name": "Tiwari Family 2",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P068",
+        "name": "Mishra Family 3",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P069",
+        "name": "Saxena Family 5",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P070",
+        "name": "Tiwari Family 3",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P071",
+        "name": "Rao Family 3",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P072",
+        "name": "Gandhi Family 2",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P073",
+        "name": "Jain Family 3",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P074",
+        "name": "Mehra Family 4",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P075",
+        "name": "Yadav Family 2",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P076",
+        "name": "Dubey Family",
+        "size": 5,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P077",
+        "name": "Gupta Family 5",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P078",
+        "name": "Khanna Family 4",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P079",
+        "name": "Gandhi Family 3",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P080",
+        "name": "Pillai Family 3",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P081",
+        "name": "Shah Family",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P082",
+        "name": "Rao Family 4",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P083",
+        "name": "Khanna Family 5",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P084",
+        "name": "Jain Family 4",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P085",
+        "name": "Pillai Family 4",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P086",
+        "name": "Tiwari Family 4",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P087",
+        "name": "Malhotra Family 2",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P088",
+        "name": "Mishra Family 4",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "infant",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P089",
+        "name": "Jain Family 5",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "elder",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P090",
+        "name": "Gupta Family 6",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P091",
+        "name": "Patel Family 3",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "elder",
+          "infant",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P092",
+        "name": "Pillai Family 5",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 5,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "elder",
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P093",
+        "name": "Khanna Family 6",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P094",
+        "name": "Bansal Family 5",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P095",
+        "name": "Khanna Family 7",
+        "size": 2,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "groom",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P096",
+        "name": "Agarwal Family 3",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P097",
+        "name": "Yadav Family 3",
+        "size": 3,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P098",
+        "name": "Gupta Family 7",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P099",
+        "name": "Chopra Family",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P100",
+        "name": "Malhotra Family 3",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P101",
+        "name": "Reddy Family 2",
+        "size": 1,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P102",
+        "name": "Verma Family",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P103",
+        "name": "Agarwal Family 4",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P104",
+        "name": "Yadav Family 4",
+        "size": 4,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P105",
+        "name": "Pillai Family 6",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P106",
+        "name": "Patel Family 4",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 3,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P107",
+        "name": "Mishra Family 5",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": true,
+        "side": "bride",
+        "tags": [
+          "draught-sensitive",
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P108",
+        "name": "Mehra Family 5",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P109",
+        "name": "Shah Family 2",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 4,
+        "draught_sensitive": false,
+        "side": "groom",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      },
+      {
+        "id": "P110",
+        "name": "Tiwari Family 5",
+        "size": 6,
+        "wheelchair_count": 0,
+        "comfort_priority": 2,
+        "draught_sensitive": false,
+        "side": "bride",
+        "tags": [
+          "family"
+        ],
+        "is_late_arrival": false
+      }
+    ],
+    "constraints": [
+      {
+        "id": "C001",
+        "kind": "separate",
+        "parties": [
+          "P002",
+          "P003"
+        ],
+        "strength": "hard",
+        "weight": 10,
+        "table_id": null,
+        "min_comfort": null,
+        "label": "Keep Verma and Sharma uncles apart",
+        "source_text": null
+      },
+      {
+        "id": "C002",
+        "kind": "min_comfort",
+        "parties": [
+          "P001"
+        ],
+        "strength": "hard",
+        "weight": 10,
+        "table_id": null,
+        "min_comfort": 60,
+        "label": "Keep Dadi Gupta away from the draught",
+        "source_text": null
+      },
+      {
+        "id": "C003",
+        "kind": "min_comfort",
+        "parties": [
+          "P004"
+        ],
+        "strength": "hard",
+        "weight": 10,
+        "table_id": null,
+        "min_comfort": 55,
+        "label": "Keep Nani and Nana Iyer comfortable",
+        "source_text": null
+      },
+      {
+        "id": "C004",
+        "kind": "lock_table",
+        "parties": [
+          "P005"
+        ],
+        "strength": "hard",
+        "weight": 10,
+        "table_id": "T34",
+        "min_comfort": null,
+        "label": "Keep the Iyer infant family at Table 34",
+        "source_text": null
+      },
+      {
+        "id": "C005",
+        "kind": "min_comfort",
+        "parties": [
+          "P007"
+        ],
+        "strength": "hard",
+        "weight": 10,
+        "table_id": null,
+        "min_comfort": 45,
+        "label": "Keep the Joshi wheelchair party out of the coldest zone",
+        "source_text": null
+      },
+      {
+        "id": "C006",
+        "kind": "prefer_warm",
+        "parties": [
+          "P006",
+          "P007"
+        ],
+        "strength": "soft",
+        "weight": 15,
+        "table_id": null,
+        "min_comfort": null,
+        "label": "Prefer warmer tables for wheelchair parties",
+        "source_text": null
+      }
+    ]
+  },
+  "late_party": {
+    "id": "P111",
+    "name": "Mishra Late Family",
+    "size": 6,
+    "wheelchair_count": 0,
+    "comfort_priority": 4,
+    "draught_sensitive": false,
+    "side": "bride",
+    "tags": [
+      "late-arrival",
+      "family"
+    ],
+    "is_late_arrival": true
+  }
+}

@@ -1,0 +1,14 @@
+.venv
+frontend
+node_modules
+.aws-sam
+.git
+.pytest_cache
+**/__pycache__
+**/*.pyc
+backend/tests
+backend/scripts
+shared
+infra
+docs
+*.md
