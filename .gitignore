@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / frontend
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment and local config
+.env
+.env.local
+.env.*.local
+
+# AWS SAM and deployment artifacts
+.aws-sam/
+samconfig.toml
+*.sam.yaml
+
+# Logs and editor files
+*.log
+.DS_Store
+.idea/
+.vscode/
