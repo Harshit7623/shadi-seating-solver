@@ -1,0 +1,233 @@
+{
+  "Comment": "Shaadi Seating Solver standard workflow. Transitions carry identifiers only.",
+  "StartAt": "PrepareSolve",
+  "States": {
+    "PrepareSolve": {
+      "Type": "Task",
+      "Resource": "${ApiFunctionArn}",
+      "Parameters": {
+        "task": "prepare",
+        "eventId.$": "$.eventId",
+        "eventVersion.$": "$.eventVersion",
+        "jobId.$": "$.jobId",
+        "basePlanVersion.$": "$.basePlanVersion",
+        "chaosCap.$": "$.chaosCap",
+        "requestId.$": "$.requestId"
+      },
+      "ResultPath": "$",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "StrictSolve"
+    },
+    "StrictSolve": {
+      "Type": "Task",
+      "Resource": "${SolverFunctionArn}",
+      "Parameters": {
+        "task": "solve",
+        "eventId.$": "$.eventId",
+        "eventVersion.$": "$.eventVersion",
+        "jobId.$": "$.jobId",
+        "basePlanVersion.$": "$.basePlanVersion",
+        "chaosCap.$": "$.chaosCap",
+        "requestId.$": "$.requestId"
+      },
+      "ResultPath": "$",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 1,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "RouteBySolverStatus"
+    },
+    "RouteBySolverStatus": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.solverStatus",
+          "StringEquals": "FEASIBLE",
+          "Next": "VerifyAndPersist"
+        },
+        {
+          "Variable": "$.solverStatus",
+          "StringEquals": "OPTIMAL",
+          "Next": "VerifyAndPersist"
+        },
+        {
+          "Variable": "$.solverStatus",
+          "StringEquals": "INFEASIBLE",
+          "Next": "MarkInfeasible"
+        },
+        {
+          "Variable": "$.solverStatus",
+          "StringEquals": "UNKNOWN",
+          "Next": "MarkTimedOut"
+        }
+      ],
+      "Default": "UnexpectedSolverStatus"
+    },
+    "UnexpectedSolverStatus": {
+      "Type": "Pass",
+      "Result": {
+        "Error": "SOLVER_BAD_STATUS",
+        "Cause": "Solver returned an unrecognized status"
+      },
+      "ResultPath": "$.errorInfo",
+      "Next": "MarkFailed"
+    },
+    "VerifyAndPersist": {
+      "Type": "Task",
+      "Resource": "${ApiFunctionArn}",
+      "Parameters": {
+        "task": "verify_and_persist",
+        "eventId.$": "$.eventId",
+        "eventVersion.$": "$.eventVersion",
+        "jobId.$": "$.jobId",
+        "basePlanVersion.$": "$.basePlanVersion",
+        "chaosCap.$": "$.chaosCap",
+        "requestId.$": "$.requestId"
+      },
+      "ResultPath": "$",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "RouteByPersistResult"
+    },
+    "RouteByPersistResult": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.persisted",
+          "BooleanEquals": true,
+          "Next": "MarkSucceeded"
+        }
+      ],
+      "Default": "FinishStale"
+    },
+    "FinishStale": {
+      "Type": "Succeed"
+    },
+    "MarkSucceeded": {
+      "Type": "Task",
+      "Resource": "${ApiFunctionArn}",
+      "Parameters": {
+        "task": "mark_succeeded",
+        "eventId.$": "$.eventId",
+        "jobId.$": "$.jobId",
+        "planVersion.$": "$.planVersion",
+        "solveMs.$": "$.solveMs"
+      },
+      "ResultPath": "$",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 1,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.errorInfo",
+          "Next": "MarkFailed"
+        }
+      ],
+      "End": true
+    },
+    "MarkInfeasible": {
+      "Type": "Task",
+      "Resource": "${ApiFunctionArn}",
+      "Parameters": {
+        "task": "mark_infeasible",
+        "eventId.$": "$.eventId",
+        "jobId.$": "$.jobId",
+        "solveMs.$": "$.solveMs",
+        "errorCode.$": "$.errorCode",
+        "errorMessage.$": "$.errorMessage"
+      },
+      "ResultPath": "$",
+      "End": true
+    },
+    "MarkTimedOut": {
+      "Type": "Task",
+      "Resource": "${ApiFunctionArn}",
+      "Parameters": {
+        "task": "mark_timed_out",
+        "eventId.$": "$.eventId",
+        "jobId.$": "$.jobId",
+        "solveMs.$": "$.solveMs",
+        "errorCode.$": "$.errorCode",
+        "errorMessage.$": "$.errorMessage"
+      },
+      "ResultPath": "$",
+      "End": true
+    },
+    "MarkFailed": {
+      "Type": "Task",
+      "Resource": "${ApiFunctionArn}",
+      "Parameters": {
+        "task": "mark_failed",
+        "eventId.$": "$.eventId",
+        "jobId.$": "$.jobId",
+        "errorInfo.$": "$.errorInfo"
+      },
+      "ResultPath": "$",
+      "End": true
+    }
+  }
+}
