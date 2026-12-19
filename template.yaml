@@ -1,0 +1,245 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Shaadi Seating Solver - API, workflow, solver container, and single-table persistence
+
+Resources:
+  SeatingTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "${AWS::StackName}-seating"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      SSESpecification:
+        SSEEnabled: true
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins:
+          - http://localhost:5173
+          - http://127.0.0.1:5173
+          - https://main.d11onq2gjouaw1.amplifyapp.com
+        AllowHeaders:
+          - content-type
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - OPTIONS
+        MaxAge: 300
+
+  SolverFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-solver"
+      PackageType: Image
+      MemorySize: 2048
+      Timeout: 30
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SeatingTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+              Resource:
+                - !GetAtt SeatingTable.Arn
+                - !Sub "${SeatingTable.Arn}/*"
+    Metadata:
+      DockerContext: .
+      Dockerfile: Dockerfile
+      DockerTag: solver-latest
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-api"
+      CodeUri: .
+      Handler: backend.api_lambda.handler.handler
+      Runtime: python3.12
+      MemorySize: 512
+      Timeout: 30
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref SeatingTable
+          STATE_MACHINE_ARN: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${AWS::StackName}-solve"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+                - dynamodb:ConditionCheckItem
+                - dynamodb:TransactWriteItems
+              Resource:
+                - !GetAtt SeatingTable.Arn
+                - !Sub "${SeatingTable.Arn}/*"
+            - Effect: Allow
+              Action:
+                - states:StartExecution
+              Resource: !Sub "arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${AWS::StackName}-solve"
+      Events:
+        GetEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /event
+            Method: GET
+        ResetEvent:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /event/reset
+            Method: POST
+        UpdateConstraints:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /event/constraints
+            Method: PUT
+        LateRsvp:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /late-rsvp
+            Method: POST
+        StartSolve:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /solves
+            Method: POST
+        GetJob:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /jobs/{jobId}
+            Method: GET
+        GetCurrentPlan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /plans/current
+            Method: GET
+        AcceptPlan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /plans/{planVersion}/accept
+            Method: POST
+        DiscardPlan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /plans/{planVersion}/discard
+            Method: POST
+    Metadata:
+      BuildMethod: makefile
+
+  WorkflowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/vendedlogs/states/${AWS::StackName}-solve"
+      RetentionInDays: 7
+
+  WorkflowLogGroupPolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Properties:
+      PolicyName: !Sub "${AWS::StackName}-workflow-log-delivery"
+      PolicyDocument: !Sub |
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {"Service": "delivery.logs.amazonaws.com"},
+              "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+              "Resource": "${WorkflowLogGroup.Arn}"
+            }
+          ]
+        }
+
+  WorkflowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - states.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeWorkflowTasks
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:InvokeFunction
+                Resource:
+                  - !GetAtt ApiFunction.Arn
+                  - !Sub "${ApiFunction.Arn}:*"
+                  - !GetAtt SolverFunction.Arn
+                  - !Sub "${SolverFunction.Arn}:*"
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogDelivery
+                  - logs:GetLogDelivery
+                  - logs:UpdateLogDelivery
+                  - logs:DeleteLogDelivery
+                  - logs:ListLogDeliveries
+                  - logs:PutResourcePolicy
+                  - logs:DescribeResourcePolicies
+                  - logs:DescribeLogGroups
+                Resource: "*"
+
+  SolveStateMachine:
+    Type: AWS::Serverless::StateMachine
+    DependsOn: WorkflowLogGroupPolicy
+    Properties:
+      Name: !Sub "${AWS::StackName}-solve"
+      Type: STANDARD
+      DefinitionUri: infra/state_machine.asl.json
+      DefinitionSubstitutions:
+        ApiFunctionArn: !GetAtt ApiFunction.Arn
+        SolverFunctionArn: !GetAtt SolverFunction.Arn
+      Role: !GetAtt WorkflowRole.Arn
+      Logging:
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt WorkflowLogGroup.Arn
+        IncludeExecutionData: false
+        Level: ERROR
+
+Outputs:
+  ApiBaseUrl:
+    Description: HTTPS base URL for the HTTP API
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  TableName:
+    Value: !Ref SeatingTable
+  SolverFunctionName:
+    Value: !Ref SolverFunction
+  StateMachineArn:
+    Value: !Ref SolveStateMachine
+  WorkflowLogGroupName:
+    Value: !Ref WorkflowLogGroup
