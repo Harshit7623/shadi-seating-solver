@@ -18,11 +18,16 @@
   <img alt="React 19" src="https://img.shields.io/badge/React-19.2-61DAFB?style=flat-square&logo=react&logoColor=black" />
   <img alt="Three.js" src="https://img.shields.io/badge/Three.js-0.187-000000?style=flat-square&logo=threedotjs&logoColor=white" />
   <img alt="Tests" src="https://img.shields.io/badge/Tests-108%20Passing-4d7c5f?style=flat-square" />
+  <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-b85335?style=flat-square" />
 </p>
 
-[Architecture](#architecture) · [Chaos Cap Benchmark](#verified-solver-benchmarks) · [Features](#what-makes-it-special) · [API Reference](#api-reference) · [Quick Start](#quick-start)
+[Live Demo](https://main.d11onq2gjouaw1.amplifyapp.com) · [Gallery](#showcase) · [Architecture](#architecture) · [Chaos Cap Benchmark](#verified-solver-benchmarks) · [API Reference](#api-reference) · [Quick Start](#quick-start)
 
 </div>
+
+<p align="center">
+  <img src="docs/assets/01-daylight-3d.jpg" alt="shaadi. 3D glasshouse pavilion in Daylight with verified 390-guest plan" width="100%" />
+</p>
 
 ---
 
@@ -81,6 +86,40 @@ Type natural English or Hinglish ideas directly in the sidebar — all parsed **
 
 ### 7. Complete Guest Roster Lifecycle
 Start from a **Blank Wedding** (0 guests) or reload the **390-guest sample** unseated. Add families manually, import CSV rosters with RFC-compliant parsing and row-level preview (**Replace** or **Append**), delete families with automatic rule cleanup, and export active seating plans as formula-safe CSVs.
+
+---
+
+## Showcase
+
+Captured directly from the live deployed application ([main.d11onq2gjouaw1.amplifyapp.com](https://main.d11onq2gjouaw1.amplifyapp.com)):
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/02-aisle-golden-dusk.jpg" alt="Golden Dusk aisle view with warm patio heaters and fairy lights" />
+      <p align="center"><sub><b>Golden Dusk — Aisle View</b><br/>Fairy-light curtain, brass urlis, woven runner, and patio heaters flanking the mandap</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/03-mandap-closeup.jpg" alt="Unobstructed Mandap close-up preset" />
+      <p align="center"><sub><b>Mandap Preset</b><br/>Unobstructed dais close-up with porcelain figures, floral torans, and glowing brass pillars</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/04-chaos-cap-3d-arcs.jpg" alt="3D swap arcs showing existing family moves under Chaos Cap 20" />
+      <p align="center"><sub><b>Chaos Cap 20 — 3D Move Arcs</b><br/>Candidate review highlights every shifted family (19/20 existing guests moved) before accepting</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/05-chaos-cap-2d-infeasible.jpg" alt="2D SVG floorplan showing K=0 infeasibility proof and recovery actions" />
+      <p align="center"><sub><b>2D SVG Fallback &amp; K=0 Proof</b><br/>Mathematical infeasibility under zero moves with <i>Cancel review</i>, <i>Retry 0</i>, and <i>Try Cap 20</i></sub></p>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/assets/06-add-rule-modal.jpg" alt="Full-viewport Add a Rule modal in Golden Dusk" width="80%" />
+  <br/><sub><b>Add a Rule Modal</b> — Full-viewport portal backdrop with typed rule validation and family picker</sub>
+</p>
 
 ---
 
@@ -260,6 +299,10 @@ This project was engineered as a **Winter Hacks by Amazon** hackathon showcase. 
 - **Expanded Constraints & AI:** Adding *Must Sit Together* (`keep_together`), editable hall layouts, and optional Amazon Bedrock natural-language rule parsing (feeding the same human-in-the-loop draft modal).
 
 ---
+
+## License
+
+Released under the [MIT License](LICENSE).
 
 <div align="center">
 
