@@ -9477,8 +9477,27 @@ body.theme-dusk .fp-heater-label {
   font-size: 10.5px;
 }
 
+.brand .brand-subtitle {
+  align-items: baseline;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.brand-tagline {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.brand-divider {
+  height: 26px;
+}
+
 .brand-meta {
-  font-size: 11px;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 .zone-chip {
