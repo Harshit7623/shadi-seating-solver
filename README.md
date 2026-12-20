@@ -96,30 +96,35 @@ Captured directly from the live deployed application ([main.d11onq2gjouaw1.ampli
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/assets/02-aisle-golden-dusk.jpg" alt="Golden Dusk aisle view with warm patio heaters and fairy lights" />
-      <p align="center"><sub><b>Golden Dusk — Aisle View</b><br/>Fairy-light curtain, brass urlis, woven runner, and patio heaters flanking the mandap</sub></p>
+      <img src="docs/assets/02-golden-dusk-3d.jpg" alt="Golden Dusk 3D glasshouse pavilion with Plan v99 verified" />
+      <p align="center"><sub><b>Golden Dusk — 3D Pavilion</b><br/>Fairy-light curtain, chandelier, warm heater pools, and collapsed inspector rail</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/assets/03-mandap-closeup.jpg" alt="Unobstructed Mandap close-up preset" />
-      <p align="center"><sub><b>Mandap Preset</b><br/>Unobstructed dais close-up with porcelain figures, floral torans, and glowing brass pillars</sub></p>
+      <img src="docs/assets/05-chaos-cap-3d-arcs.jpg" alt="3D move arcs showing existing family shifts under Chaos Cap 20" />
+      <p align="center"><sub><b>Chaos Cap 20 — 3D Move Arcs</b><br/>Candidate review (19/20 existing guests moved) with live glowing swap arcs and family list</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/assets/04-chaos-cap-3d-arcs.jpg" alt="3D swap arcs showing existing family moves under Chaos Cap 20" />
-      <p align="center"><sub><b>Chaos Cap 20 — 3D Move Arcs</b><br/>Candidate review highlights every shifted family (19/20 existing guests moved) before accepting</sub></p>
+      <img src="docs/assets/03-top-view-daylight.jpg" alt="Top-down architectural view in Daylight" />
+      <p align="center"><sub><b>Top View — Daylight</b><br/>Symmetric central aisle, thermal zones, and patio heaters clear of every table &amp; chair</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/assets/05-chaos-cap-2d-infeasible.jpg" alt="2D SVG floorplan showing K=0 infeasibility proof and recovery actions" />
-      <p align="center"><sub><b>2D SVG Fallback &amp; K=0 Proof</b><br/>Mathematical infeasibility under zero moves with <i>Cancel review</i>, <i>Retry 0</i>, and <i>Try Cap 20</i></sub></p>
+      <img src="docs/assets/04-top-view-dusk.jpg" alt="Top-down architectural view in Golden Dusk" />
+      <p align="center"><sub><b>Top View — Golden Dusk</b><br/>Overhead micro-climate glow with warm northern heaters flanking the mandap dais</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/06-chaos-cap-2d-diff.jpg" alt="2D SVG floorplan with dashed candidate move arcs under Chaos Cap 20" />
+      <p align="center"><sub><b>2D SVG Fallback — Chaos Cap 20 Diff</b><br/>Crisp keyboard-accessible floorplan with dashed movement arcs and accessible rings</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/07-add-family-modal.jpg" alt="Full-viewport Add a Family modal in Golden Dusk" />
+      <p align="center"><sub><b>Add a Family Modal</b><br/>Full-viewport portal backdrop with wheelchair seats and elderly/infant/draught toggles</sub></p>
     </td>
   </tr>
 </table>
-
-<p align="center">
-  <img src="docs/assets/06-add-rule-modal.jpg" alt="Full-viewport Add a Rule modal in Golden Dusk" width="80%" />
-  <br/><sub><b>Add a Rule Modal</b> — Full-viewport portal backdrop with typed rule validation and family picker</sub>
-</p>
 
 ---
 
