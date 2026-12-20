@@ -90,7 +90,7 @@ export const TEST_PARTIES: Party[] = [
 
 export const TEST_LATE_PARTY: Party = {
   id: "P111",
-  name: "Mishra Late Family",
+  name: "Gupta Late Family",
   size: 6,
   wheelchair_count: 0,
   comfort_priority: 4,

@@ -3,8 +3,11 @@ import type {
   Constraint,
   CurrentPlanResponse,
   EventResponse,
+  ImportPartiesRequest,
   JobResponse,
+  PartyInput,
   PlanResponse,
+  ResetMode,
   SolveStartResponse,
 } from "@/types/contracts";
 
@@ -29,7 +32,10 @@ export class ApiClientError extends Error {
 
 export interface SeatingApi {
   getEvent(signal?: AbortSignal): Promise<EventResponse>;
-  resetEvent(signal?: AbortSignal): Promise<EventResponse>;
+  resetEvent(mode?: ResetMode, signal?: AbortSignal): Promise<EventResponse>;
+  addParty(input: PartyInput, signal?: AbortSignal): Promise<EventResponse>;
+  importParties(input: ImportPartiesRequest, signal?: AbortSignal): Promise<EventResponse>;
+  deleteParty(partyId: string, signal?: AbortSignal): Promise<EventResponse>;
   startSolve(options?: { chaosCap?: number | null }, signal?: AbortSignal): Promise<SolveStartResponse>;
   getJob(jobId: string, signal?: AbortSignal): Promise<JobResponse>;
   getCurrentPlan(signal?: AbortSignal): Promise<CurrentPlanResponse>;
@@ -43,7 +49,12 @@ function normalizeBaseUrl(value: string): string {
   return value.trim().replace(/\/+$/, "");
 }
 
-export function createApiClient(baseUrl = import.meta.env.VITE_API_BASE_URL ?? ""): SeatingApi {
+export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+
+export function createApiClient(
+  baseUrl = import.meta.env.VITE_API_BASE_URL ?? "",
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+): SeatingApi {
   const base = normalizeBaseUrl(baseUrl);
 
   async function request<T>(
@@ -51,11 +62,26 @@ export function createApiClient(baseUrl = import.meta.env.VITE_API_BASE_URL ?? "
     init: RequestInit = {},
     signal?: AbortSignal,
   ): Promise<T> {
+    const controller = new AbortController();
+    let timedOut = false;
+    const onCallerAbort = () => controller.abort();
+    if (signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    signal?.addEventListener("abort", onCallerAbort, { once: true });
+    const timer =
+      timeoutMs > 0
+        ? globalThis.setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, timeoutMs)
+        : null;
+
     let response: Response;
     try {
       response = await fetch(`${base}${path}`, {
         ...init,
-        signal,
+        signal: controller.signal,
         headers: {
           Accept: "application/json",
           ...(init.body ? { "Content-Type": "application/json" } : {}),
@@ -63,6 +89,13 @@ export function createApiClient(baseUrl = import.meta.env.VITE_API_BASE_URL ?? "
         },
       });
     } catch (error) {
+      if (timedOut) {
+        throw new ApiClientError(
+          0,
+          "TIMEOUT_ERROR",
+          "The seating service took too long to respond. Please try again.",
+        );
+      }
       if (error instanceof DOMException && error.name === "AbortError") {
         throw error;
       }
@@ -71,6 +104,9 @@ export function createApiClient(baseUrl = import.meta.env.VITE_API_BASE_URL ?? "
         "NETWORK_ERROR",
         "Could not reach the seating service. Check your connection and try again.",
       );
+    } finally {
+      if (timer !== null) globalThis.clearTimeout(timer);
+      signal?.removeEventListener("abort", onCallerAbort);
     }
 
     let payload: unknown = null;
@@ -102,7 +138,39 @@ export function createApiClient(baseUrl = import.meta.env.VITE_API_BASE_URL ?? "
 
   return {
     getEvent: (signal) => request<EventResponse>("/event", {}, signal),
-    resetEvent: (signal) => request<EventResponse>("/event/reset", { method: "POST" }, signal),
+    resetEvent: (mode = "sample", signal) =>
+      request<EventResponse>(
+        "/event/reset",
+        {
+          method: "POST",
+          body: JSON.stringify({ mode }),
+        },
+        signal,
+      ),
+    addParty: (input, signal) =>
+      request<EventResponse>(
+        "/event/parties",
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+        signal,
+      ),
+    importParties: (input, signal) =>
+      request<EventResponse>(
+        "/event/parties/import",
+        {
+          method: "POST",
+          body: JSON.stringify(input),
+        },
+        signal,
+      ),
+    deleteParty: (partyId, signal) =>
+      request<EventResponse>(
+        `/event/parties/${encodeURIComponent(partyId)}`,
+        { method: "DELETE" },
+        signal,
+      ),
     startSolve: (options = {}, signal) =>
       request<SolveStartResponse>(
         "/solves",

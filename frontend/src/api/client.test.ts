@@ -63,8 +63,10 @@ describe("createApiClient", () => {
       "https://api.example.com/jobs/job-42",
       "https://api.example.com/plans/current",
     ]);
-    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: "POST" });
-    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("body");
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({ mode: "sample" }),
+    });
   });
 
 
@@ -117,6 +119,50 @@ describe("createApiClient", () => {
     });
   });
 
+  it("sends reset mode, add party, import parties, and delete party requests", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(fakeResponse({ meta: { event_version: 5 } }))
+      .mockResolvedValueOnce(fakeResponse({ meta: { event_version: 6 } }))
+      .mockResolvedValueOnce(fakeResponse({ meta: { event_version: 7 } }))
+      .mockResolvedValueOnce(fakeResponse({ meta: { event_version: 8 } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createApiClient("https://api.example.com");
+    const party = {
+      name: "Verma Family",
+      size: 5,
+      wheelchair_count: 1,
+      elderly: true,
+      draught_sensitive: false,
+      infant: false,
+    };
+
+    await api.resetEvent("blank");
+    await api.addParty(party);
+    await api.importParties({ mode: "replace", parties: [party] });
+    await api.deleteParty("P001");
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "https://api.example.com/event/reset",
+      "https://api.example.com/event/parties",
+      "https://api.example.com/event/parties/import",
+      "https://api.example.com/event/parties/P001",
+    ]);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({ mode: "blank" }),
+    });
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify(party),
+    });
+    expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({
+      method: "POST",
+      body: JSON.stringify({ mode: "replace", parties: [party] }),
+    });
+    expect(fetchMock.mock.calls[3]?.[1]).toMatchObject({ method: "DELETE" });
+  });
+
   it("normalises API errors with code, status and details", async () => {
     vi.stubGlobal(
       "fetch",
@@ -148,6 +194,27 @@ describe("createApiClient", () => {
       status: 0,
       code: "NETWORK_ERROR",
       message: "Could not reach the seating service. Check your connection and try again.",
+    });
+  });
+
+  it("times out stalled requests with a readable TIMEOUT_ERROR", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(
+        (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+          }),
+      ),
+    );
+    const api = createApiClient("https://api.example.com", 20);
+
+    await expect(api.getEvent()).rejects.toMatchObject({
+      name: "ApiClientError",
+      status: 0,
+      code: "TIMEOUT_ERROR",
     });
   });
 });

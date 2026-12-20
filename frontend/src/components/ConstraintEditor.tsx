@@ -23,6 +23,7 @@ interface ConstraintEditorProps {
   constraints: Constraint[];
   model: VenueModel;
   isSaving: boolean;
+  serverError?: string | null;
   onClose: () => void;
   onSave: (constraints: Constraint[]) => Promise<boolean>;
 }
@@ -50,6 +51,7 @@ export function ConstraintEditor({
   constraints,
   model,
   isSaving,
+  serverError = null,
   onClose,
   onSave,
 }: ConstraintEditorProps) {
@@ -78,6 +80,8 @@ export function ConstraintEditor({
   );
   const [partyFilter, setPartyFilter] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [submitFailed, setSubmitFailed] = useState<"save" | "delete" | null>(null);
+  const keepApartAvailable = model.parties.length >= 2;
 
   const visibleParties = useMemo(() => {
     const needle = partyFilter.trim().toLowerCase();
@@ -92,7 +96,11 @@ export function ConstraintEditor({
 
   const changeKind = (nextKind: ConstraintKind) => {
     setKind(nextKind);
-    setFormError(null);
+    setFormError(
+      nextKind === "separate" && !keepApartAvailable
+        ? "Keep Apart needs at least two families. Add another family first."
+        : null,
+    );
     if (nextKind === "prefer_warm") {
       setStrength("soft");
       setParties((current) => current.slice(0, Math.max(1, current.length)));
@@ -125,6 +133,7 @@ export function ConstraintEditor({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setFormError(null);
+    setSubmitFailed(null);
     const trimmedLabel = label.trim();
     if (!trimmedLabel) {
       setFormError("Give this rule a short label.");
@@ -188,25 +197,36 @@ export function ConstraintEditor({
     if (saved) {
       onClose();
     } else {
-      setFormError("The rule could not be saved. Check your connection and try again.");
+      setSubmitFailed("save");
     }
   };
 
   const remove = async () => {
     if (!constraint) return;
     setFormError(null);
+    setSubmitFailed(null);
     const nextConstraints = constraints.filter((item) => item.id !== constraint.id);
     const saved = await onSave(nextConstraints);
     if (saved) {
       onClose();
     } else {
-      setFormError("The rule could not be deleted. Check your connection and try again.");
+      setSubmitFailed("delete");
     }
   };
 
+  const displayedError =
+    formError ??
+    (submitFailed === "save"
+      ? (serverError || "The rule could not be saved. Check your connection and try again.")
+      : submitFailed === "delete"
+        ? (serverError || "The rule could not be deleted. Check your connection and try again.")
+        : null);
+
   const partyHint =
     kind === "separate"
-      ? "Select two or more families who should sit at different tables."
+      ? keepApartAvailable
+        ? "Select two or more families who should sit at different tables."
+        : "Add at least two families to use Keep Apart."
       : kind === "prefer_warm"
         ? "Select one or more families who should be steered toward warmer tables."
         : "Select exactly one family.";
@@ -234,8 +254,15 @@ export function ConstraintEditor({
               disabled={isSaving}
             >
               {(Object.keys(CONSTRAINT_KIND_LABELS) as ConstraintKind[]).map((value) => (
-                <option key={value} value={value}>
+                <option
+                  key={value}
+                  value={value}
+                  disabled={value === "separate" && !keepApartAvailable}
+                >
                   {CONSTRAINT_KIND_LABELS[value]}
+                  {value === "separate" && !keepApartAvailable
+                    ? " (needs 2+ families)"
+                    : ""}
                 </option>
               ))}
             </select>
@@ -373,9 +400,15 @@ export function ConstraintEditor({
           </label>
         ) : null}
 
-        {formError ? (
+        {kind === "separate" && !keepApartAvailable ? (
+          <p className="form-hint" role="status" data-testid="keep-apart-unavailable">
+            Keep Apart is unavailable with fewer than 2 families. Add another family first.
+          </p>
+        ) : null}
+
+        {displayedError ? (
           <p className="form-error" role="alert" data-testid="constraint-error">
-            {formError}
+            {displayedError}
           </p>
         ) : null}
 
@@ -406,7 +439,7 @@ export function ConstraintEditor({
             <button
               type="submit"
               className="button primary"
-              disabled={isSaving}
+              disabled={isSaving || (kind === "separate" && !keepApartAvailable)}
               data-testid="save-constraint"
             >
               {isSaving ? (

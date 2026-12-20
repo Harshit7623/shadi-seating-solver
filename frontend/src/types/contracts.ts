@@ -58,6 +58,24 @@ export interface Hall {
   entrances: Entrance[];
 }
 
+export type ResetMode = "sample" | "blank";
+
+export type ImportMode = "replace" | "append";
+
+export interface PartyInput {
+  name: string;
+  size: number;
+  wheelchair_count: number;
+  elderly: boolean;
+  draught_sensitive: boolean;
+  infant: boolean;
+}
+
+export interface ImportPartiesRequest {
+  mode: ImportMode;
+  parties: PartyInput[];
+}
+
 export interface Constraint {
   id: string;
   kind: ConstraintKind;
