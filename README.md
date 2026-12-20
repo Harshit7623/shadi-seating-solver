@@ -1,7 +1,7 @@
 <div align="center">
 
-<!-- Lotus Brand Emblem (matches frontend/public/favicon.svg) -->
-<img src="frontend/public/favicon.svg" alt="Shaadi lotus emblem" width="64" height="64" />
+<!-- Lotus Brand Emblem (matches header badge in frontend/src/components/Topbar.tsx) -->
+<img src="docs/assets/logo.svg" alt="Shaadi lotus logo" width="64" height="64" />
 
 # shaadi.
 
