@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 
 def utc_now() -> datetime:
@@ -129,6 +129,8 @@ class Constraint(DomainModel):
         if self.kind == ConstraintKind.SEPARATE:
             if len(self.parties) < 2:
                 raise ValueError("separate requires at least two parties")
+            if self.strength == ConstraintStrength.SOFT and self.weight <= 0:
+                raise ValueError("soft separate weight must be positive")
         elif self.kind == ConstraintKind.MIN_COMFORT:
             if len(self.parties) != 1 or self.min_comfort is None:
                 raise ValueError("min_comfort requires one party and a threshold")
@@ -155,7 +157,7 @@ class EventSnapshot(DomainModel):
     event_seed: int
     title: str = Field(min_length=1)
     hall: Hall
-    parties: list[Party] = Field(min_length=1)
+    parties: list[Party] = Field(default_factory=list)
     constraints: list[Constraint] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -214,16 +216,48 @@ class SolveOptions(DomainModel):
     num_search_workers: int = Field(default=2, ge=1, le=8)
 
 
+class ResetEventRequest(DomainModel):
+    mode: Literal["blank", "sample"] = "sample"
+
+
+class CustomPartyRequest(DomainModel):
+    name: str = Field(min_length=1, max_length=120)
+    size: StrictInt = Field(ge=1, le=12)
+    wheelchair_count: StrictInt = Field(default=0, ge=0, le=2)
+    elderly: bool = False
+    draught_sensitive: bool = False
+    infant: bool = False
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("family name cannot be blank")
+        return stripped
+
+    @model_validator(mode="after")
+    def validate_wheelchair_count(self) -> CustomPartyRequest:
+        if self.wheelchair_count > self.size:
+            raise ValueError("wheelchair_count cannot exceed party size")
+        return self
+
+
+class ImportPartiesRequest(DomainModel):
+    mode: Literal["replace", "append"]
+    parties: list[dict[str, Any]] = Field(default_factory=list)
+
+
 class SolveRequest(DomainModel):
-    chaos_cap: int | None = Field(default=None, ge=0)
+    chaos_cap: StrictInt | None = Field(default=None, ge=0)
 
 
 class ConstraintUpdateRequest(DomainModel):
-    constraints: list[Constraint]
+    constraints: list[Constraint] = Field(max_length=200)
 
 
 class AcceptPlanRequest(DomainModel):
-    event_version: int = Field(ge=1)
+    event_version: StrictInt = Field(ge=1)
 
 
 class PlanMetrics(DomainModel):

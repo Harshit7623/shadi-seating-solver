@@ -1988,15 +1988,18 @@
   },
   "late_party": {
     "id": "P111",
-    "name": "Mishra Late Family",
+    "name": "Gupta Late Family",
     "size": 6,
-    "wheelchair_count": 0,
-    "comfort_priority": 4,
-    "draught_sensitive": false,
+    "wheelchair_count": 1,
+    "comfort_priority": 5,
+    "draught_sensitive": true,
     "side": "bride",
     "tags": [
       "late-arrival",
-      "family"
+      "family",
+      "elder",
+      "wheelchair",
+      "draught-sensitive"
     ],
     "is_late_arrival": true
   }

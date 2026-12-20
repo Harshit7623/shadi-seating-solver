@@ -199,6 +199,7 @@ class SeatingRepository:
         expected_latest_plan_version: int,
         initial_activation: bool,
         job_id: str | None = None,
+        solve_ms: int | None = None,
     ) -> None:
         if plan.plan_version != expected_latest_plan_version + 1:
             raise RepositoryError("plan_version must be the next monotonic version")
@@ -252,22 +253,27 @@ class SeatingRepository:
             },
         ]
         if job_id is not None:
+            job_values: dict[str, Any] = {
+                ":plan_version": plan.plan_version,
+                ":running": JobStatus.RUNNING.value,
+                ":event_version": expected_event_version,
+            }
+            job_update_expr = "SET plan_version = :plan_version"
+            if solve_ms is not None:
+                job_update_expr += ", solve_ms = :solve_ms"
+                job_values[":solve_ms"] = solve_ms
             transaction_items.append(
                 {
                     "Update": {
                         "TableName": self.table_name,
                         "Key": self._key(f"JOB#{job_id}"),
-                        "UpdateExpression": "SET plan_version = :plan_version",
+                        "UpdateExpression": job_update_expr,
                         "ConditionExpression": (
                             "#status = :running AND event_version = :event_version "
                             "AND attribute_not_exists(plan_version)"
                         ),
                         "ExpressionAttributeNames": {"#status": "status"},
-                        "ExpressionAttributeValues": {
-                            ":plan_version": plan.plan_version,
-                            ":running": JobStatus.RUNNING.value,
-                            ":event_version": expected_event_version,
-                        },
+                        "ExpressionAttributeValues": job_values,
                     }
                 }
             )
@@ -365,6 +371,9 @@ class SeatingRepository:
         plan_version = item.get("plan_version")
         if plan_version is not None:
             updates["plan_version"] = _int(plan_version)
+        solve_ms = item.get("solve_ms")
+        if solve_ms is not None:
+            updates["solve_ms"] = _int(solve_ms)
         return job.model_copy(update=updates)
 
     def get_job(self, job_id: str) -> SolveJob | None:

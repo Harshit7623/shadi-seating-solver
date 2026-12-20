@@ -5,12 +5,18 @@ import json
 import logging
 import re
 from typing import Any
+from urllib.parse import unquote
 
 from pydantic import BaseModel, ValidationError
 
 from backend.api_lambda.repo import RepoConflict, SeatingRepository
 from backend.api_lambda.service import SeatingService, ServiceError
-from backend.domain.models import ConstraintUpdateRequest, SolveRequest
+from backend.domain.models import (
+    ConstraintUpdateRequest,
+    CustomPartyRequest,
+    ResetEventRequest,
+    SolveRequest,
+)
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -18,6 +24,7 @@ logger.setLevel(logging.INFO)
 _service: SeatingService | None = None
 _JOB_ROUTE = re.compile(r"^/jobs/([A-Za-z0-9-]+)$")
 _PLAN_ACTION_ROUTE = re.compile(r"^/plans/(\d+)/(accept|discard)$")
+_PARTY_DELETE_ROUTE = re.compile(r"^/event/parties/([^/]+)$")
 
 
 def get_service() -> SeatingService:
@@ -107,7 +114,16 @@ def _route_http(event: dict[str, Any], service: SeatingService) -> dict[str, Any
     if method == "GET" and path == "/event":
         return _json_response(200, service.event_bundle())
     if method == "POST" and path == "/event/reset":
-        return _json_response(200, service.reset_event())
+        body = _parse_body(event)
+        request = ResetEventRequest.model_validate(body) if body else ResetEventRequest()
+        return _json_response(200, service.reset_event(request.mode))
+    if method == "POST" and path == "/event/parties":
+        body = _parse_body(event)
+        request = CustomPartyRequest.model_validate(body)
+        return _json_response(200, service.add_party(request))
+    if method == "POST" and path == "/event/parties/import":
+        body = _parse_body(event)
+        return _json_response(200, service.import_parties(body))
     if method == "PUT" and path == "/event/constraints":
         body = _parse_body(event)
         request = ConstraintUpdateRequest.model_validate(body)
@@ -125,6 +141,12 @@ def _route_http(event: dict[str, Any], service: SeatingService) -> dict[str, Any
     job_match = _JOB_ROUTE.match(path)
     if method == "GET" and job_match:
         return _json_response(200, service.get_job_response(job_match.group(1)))
+
+    party_delete_match = _PARTY_DELETE_ROUTE.match(path)
+    if method == "DELETE" and party_delete_match:
+        return _json_response(
+            200, service.delete_party(unquote(party_delete_match.group(1)))
+        )
 
     plan_match = _PLAN_ACTION_ROUTE.match(path)
     if method == "POST" and plan_match:

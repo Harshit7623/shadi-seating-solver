@@ -6,21 +6,25 @@ import uuid
 from typing import Any
 
 import boto3
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
+from pydantic import ValidationError
 
 from backend.api_lambda.repo import RepoConflict, SeatingRepository
 from backend.domain.diff import calculate_diff
 from backend.domain.models import (
     AcceptPlanRequest,
+    CustomPartyRequest,
     EventMeta,
     EventSnapshot,
+    ImportPartiesRequest,
     JobStatus,
+    Party,
     Plan,
     PlanStatus,
     SolveJob,
     utc_now,
 )
-from backend.domain.seed import add_late_party, generate_seed_fixture
+from backend.domain.seed import LATE_PARTY_ID, add_late_party, generate_seed_fixture
 from backend.domain.verifier import verify_plan
 
 
@@ -61,6 +65,76 @@ def _seed_event(event_version: int) -> EventSnapshot:
     return EventSnapshot.model_validate(
         {**fixture.event.model_dump(mode="json"), "event_version": event_version}
     )
+
+
+def _blank_event(event_version: int) -> EventSnapshot:
+    fixture = generate_seed_fixture()
+    return EventSnapshot.model_validate(
+        {
+            **fixture.event.model_dump(mode="json"),
+            "event_version": event_version,
+            "parties": [],
+            "constraints": [],
+        }
+    )
+
+
+def _wheelchair_capacity(snapshot: EventSnapshot) -> int:
+    return sum(
+        table.wheelchair_capacity for table in snapshot.hall.tables if table.accessible
+    )
+
+
+def _next_party_id(existing_ids: set[str]) -> str:
+    numeric_ids = [
+        int(party_id[1:])
+        for party_id in existing_ids
+        if party_id.startswith("P") and party_id[1:].isdigit()
+    ]
+    next_number = max(numeric_ids, default=0) + 1
+    while True:
+        candidate = f"P{next_number:03d}"
+        if candidate != LATE_PARTY_ID and candidate not in existing_ids:
+            return candidate
+        next_number += 1
+
+
+def _party_from_input(party_id: str, request: CustomPartyRequest, source: str) -> Party:
+    tags = ["family", source]
+    if request.elderly:
+        tags.append("elder")
+    if request.wheelchair_count > 0:
+        tags.append("wheelchair")
+    if request.infant:
+        tags.append("infant")
+    if request.draught_sensitive:
+        tags.append("draught-sensitive")
+    priority = (
+        5
+        if request.elderly or request.infant
+        else 4
+        if request.wheelchair_count > 0 or request.draught_sensitive
+        else 3
+    )
+    return Party(
+        id=party_id,
+        name=request.name,
+        size=request.size,
+        wheelchair_count=request.wheelchair_count,
+        comfort_priority=priority,
+        draught_sensitive=request.draught_sensitive,
+        side="family",
+        tags=tags,
+        is_late_arrival=False,
+    )
+
+
+def _row_errors(error: ValidationError) -> list[dict[str, str]]:
+    rows: list[dict[str, str]] = []
+    for issue in error.errors(include_url=False, include_context=False, include_input=False):
+        field = ".".join(str(part) for part in issue.get("loc", ())) or "row"
+        rows.append({"field": field, "message": issue.get("msg", "Invalid value")})
+    return rows
 
 
 def _identifiers(flow: dict[str, Any]) -> dict[str, Any]:
@@ -142,17 +216,28 @@ class SeatingService:
             "late_party": generate_seed_fixture().late_party,
         }
 
-    def reset_event(self) -> dict[str, Any]:
+    def reset_event(self, mode: str = "sample") -> dict[str, Any]:
+        if mode not in ("blank", "sample"):
+            raise ServiceError(
+                422,
+                "INVALID_RESET_MODE",
+                "Reset mode must be either 'blank' or 'sample'",
+                {"mode": mode},
+            )
         for _ in range(4):
             meta = self.repo.get_meta()
             if meta is None:
-                snapshot = _seed_event(1)
+                snapshot = _blank_event(1) if mode == "blank" else _seed_event(1)
                 try:
                     self.repo.initialize_event(snapshot)
                 except RepoConflict:
                     continue
                 return self.event_bundle()
-            snapshot = _seed_event(meta.event_version + 1)
+            snapshot = (
+                _blank_event(meta.event_version + 1)
+                if mode == "blank"
+                else _seed_event(meta.event_version + 1)
+            )
             try:
                 self.repo.replace_event(
                     snapshot,
@@ -166,36 +251,296 @@ class SeatingService:
             409, "RESET_CONFLICT", "Could not reset event after concurrent updates"
         )
 
-    def add_late_rsvp(self) -> dict[str, Any]:
-        meta, snapshot = self.ensure_event()
-        if any(party.id == "P111" for party in snapshot.parties):
-            raise ServiceError(
-                409,
-                "LATE_RSVP_ALREADY_ADDED",
-                "The late RSVP family has already been added to this event version",
-            )
-        try:
-            updated = add_late_party(snapshot)
+    def add_party(
+        self, payload: CustomPartyRequest | dict[str, Any]
+    ) -> dict[str, Any]:
+        request = (
+            payload
+            if isinstance(payload, CustomPartyRequest)
+            else CustomPartyRequest.model_validate(payload)
+        )
+        for _ in range(4):
+            meta, snapshot = self.ensure_event()
+            resulting_guests = snapshot.total_guests + request.size
+            if resulting_guests > snapshot.total_seats:
+                raise ServiceError(
+                    422,
+                    "CAPACITY_EXCEEDED",
+                    (
+                        f"Adding {request.name} ({request.size} guests) would seat "
+                        f"{resulting_guests} guests, exceeding the hall capacity of "
+                        f"{snapshot.total_seats} seats."
+                    ),
+                    {
+                        "existing_guests": snapshot.total_guests,
+                        "party_size": request.size,
+                        "total_guests": resulting_guests,
+                        "capacity": snapshot.total_seats,
+                    },
+                )
+            wheelchair_capacity = _wheelchair_capacity(snapshot)
+            resulting_wheelchairs = snapshot.total_wheelchair_users + request.wheelchair_count
+            if resulting_wheelchairs > wheelchair_capacity:
+                raise ServiceError(
+                    422,
+                    "WHEELCHAIR_CAPACITY_EXCEEDED",
+                    (
+                        f"Adding {request.name} would require {resulting_wheelchairs} wheelchair "
+                        f"spaces, exceeding the hall capacity of {wheelchair_capacity} spaces."
+                    ),
+                    {
+                        "existing_wheelchairs": snapshot.total_wheelchair_users,
+                        "party_wheelchairs": request.wheelchair_count,
+                        "total_wheelchairs": resulting_wheelchairs,
+                        "wheelchair_capacity": wheelchair_capacity,
+                    },
+                )
+            existing_ids = {party.id for party in snapshot.parties}
+            party_id = _next_party_id(existing_ids)
             updated = EventSnapshot.model_validate(
                 {
-                    **updated.model_dump(mode="json"),
+                    **snapshot.model_dump(mode="json"),
                     "event_version": meta.event_version + 1,
+                    "parties": [
+                        *snapshot.model_dump(mode="json")["parties"],
+                        _party_from_input(party_id, request, "custom").model_dump(mode="json"),
+                    ],
                 }
             )
-            self.repo.replace_event(
-                updated,
-                expected_event_version=meta.event_version,
-                clear_active_plan=False,
-            )
-        except ValueError as error:
-            raise ServiceError(409, "LATE_RSVP_CONFLICT", str(error)) from error
-        except RepoConflict as error:
+            try:
+                self.repo.replace_event(
+                    updated,
+                    expected_event_version=meta.event_version,
+                    clear_active_plan=False,
+                )
+            except RepoConflict:
+                continue
+            return self.event_bundle()
+        raise ServiceError(
+            409,
+            "CONCURRENT_MODIFICATION",
+            "Event changed concurrently; refresh and try again",
+        )
+
+    def import_parties(self, body: dict[str, Any]) -> dict[str, Any]:
+        request = ImportPartiesRequest.model_validate(body)
+        if not request.parties:
             raise ServiceError(
-                409,
-                "CONCURRENT_MODIFICATION",
-                "Event changed concurrently; refresh and try again",
-            ) from error
-        return self.event_bundle()
+                422,
+                "EMPTY_IMPORT",
+                "Add at least one family row to import.",
+            )
+        validated_rows: list[CustomPartyRequest] = []
+        row_errors: list[dict[str, Any]] = []
+        for index, raw_row in enumerate(request.parties, start=1):
+            try:
+                validated_rows.append(CustomPartyRequest.model_validate(raw_row))
+            except ValidationError as error:
+                row_errors.append({"row": index, "errors": _row_errors(error)})
+        if row_errors:
+            raise ServiceError(
+                422,
+                "INVALID_IMPORT_ROWS",
+                f"Fix {len(row_errors)} invalid family row(s) before importing.",
+                {"rows": row_errors},
+            )
+        imported_guests = sum(row.size for row in validated_rows)
+        for _ in range(4):
+            meta, snapshot = self.ensure_event()
+            existing = (
+                [] if request.mode == "replace" else list(snapshot.parties)
+            )
+            existing_guests = sum(party.size for party in existing)
+            resulting_guests = existing_guests + imported_guests
+            if resulting_guests > snapshot.total_seats:
+                raise ServiceError(
+                    422,
+                    "IMPORT_CAPACITY_EXCEEDED",
+                    (
+                        f"Importing these rows would seat {resulting_guests} guests, "
+                        f"exceeding the hall capacity of {snapshot.total_seats} seats."
+                    ),
+                    {
+                        "existing_guests": existing_guests,
+                        "import_guests": imported_guests,
+                        "total_guests": resulting_guests,
+                        "capacity": snapshot.total_seats,
+                    },
+                )
+            existing_wheelchairs = sum(party.wheelchair_count for party in existing)
+            imported_wheelchairs = sum(row.wheelchair_count for row in validated_rows)
+            resulting_wheelchairs = existing_wheelchairs + imported_wheelchairs
+            wheelchair_capacity = _wheelchair_capacity(snapshot)
+            if resulting_wheelchairs > wheelchair_capacity:
+                raise ServiceError(
+                    422,
+                    "IMPORT_WHEELCHAIR_CAPACITY_EXCEEDED",
+                    (
+                        f"Importing these rows would require {resulting_wheelchairs} wheelchair "
+                        f"spaces, exceeding the hall capacity of {wheelchair_capacity} spaces."
+                    ),
+                    {
+                        "existing_wheelchairs": existing_wheelchairs,
+                        "import_wheelchairs": imported_wheelchairs,
+                        "total_wheelchairs": resulting_wheelchairs,
+                        "wheelchair_capacity": wheelchair_capacity,
+                    },
+                )
+            existing_ids = {party.id for party in existing}
+            new_parties: list[Party] = []
+            for row in validated_rows:
+                party_id = _next_party_id(existing_ids)
+                existing_ids.add(party_id)
+                new_parties.append(_party_from_input(party_id, row, "imported"))
+            constraints = (
+                []
+                if request.mode == "replace"
+                else [
+                    constraint.model_dump(mode="json")
+                    for constraint in snapshot.constraints
+                ]
+            )
+            updated = EventSnapshot.model_validate(
+                {
+                    **snapshot.model_dump(mode="json"),
+                    "event_version": meta.event_version + 1,
+                    "parties": [
+                        *[party.model_dump(mode="json") for party in existing],
+                        *[party.model_dump(mode="json") for party in new_parties],
+                    ],
+                    "constraints": constraints,
+                }
+            )
+            try:
+                self.repo.replace_event(
+                    updated,
+                    expected_event_version=meta.event_version,
+                    clear_active_plan=request.mode == "replace",
+                )
+            except RepoConflict:
+                continue
+            return self.event_bundle()
+        raise ServiceError(
+            409,
+            "CONCURRENT_MODIFICATION",
+            "Event changed concurrently; refresh and try again",
+        )
+
+    def delete_party(self, party_id: str) -> dict[str, Any]:
+        for _ in range(4):
+            meta, snapshot = self.ensure_event()
+            if not any(party.id == party_id for party in snapshot.parties):
+                raise ServiceError(
+                    404,
+                    "PARTY_NOT_FOUND",
+                    f"Family {party_id} was not found",
+                )
+            remaining_parties = [
+                party.model_dump(mode="json")
+                for party in snapshot.parties
+                if party.id != party_id
+            ]
+            remaining_constraints = [
+                constraint.model_dump(mode="json")
+                for constraint in snapshot.constraints
+                if party_id not in constraint.parties
+            ]
+            updated = EventSnapshot.model_validate(
+                {
+                    **snapshot.model_dump(mode="json"),
+                    "event_version": meta.event_version + 1,
+                    "parties": remaining_parties,
+                    "constraints": remaining_constraints,
+                }
+            )
+            try:
+                self.repo.replace_event(
+                    updated,
+                    expected_event_version=meta.event_version,
+                    clear_active_plan=False,
+                )
+            except RepoConflict:
+                continue
+            return self.event_bundle()
+        raise ServiceError(
+            409,
+            "CONCURRENT_MODIFICATION",
+            "Event changed concurrently; refresh and try again",
+        )
+
+    def add_late_rsvp(self) -> dict[str, Any]:
+        for _ in range(4):
+            meta, snapshot = self.ensure_event()
+            if not snapshot.parties:
+                raise ServiceError(
+                    422,
+                    "EMPTY_EVENT",
+                    "Add at least one family before adding a late RSVP.",
+                )
+            if any(party.id == LATE_PARTY_ID for party in snapshot.parties):
+                raise ServiceError(
+                    409,
+                    "LATE_RSVP_ALREADY_ADDED",
+                    "The late RSVP family has already been added to this event version",
+                )
+            late = generate_seed_fixture().late_party
+            resulting_guests = snapshot.total_guests + late.size
+            if resulting_guests > snapshot.total_seats:
+                raise ServiceError(
+                    422,
+                    "CAPACITY_EXCEEDED",
+                    (
+                        f"Adding {late.name} ({late.size} guests) would seat "
+                        f"{resulting_guests} guests, exceeding the hall capacity of "
+                        f"{snapshot.total_seats} seats."
+                    ),
+                    {
+                        "existing_guests": snapshot.total_guests,
+                        "party_size": late.size,
+                        "total_guests": resulting_guests,
+                        "capacity": snapshot.total_seats,
+                    },
+                )
+            wheelchair_capacity = _wheelchair_capacity(snapshot)
+            resulting_wheelchairs = snapshot.total_wheelchair_users + late.wheelchair_count
+            if resulting_wheelchairs > wheelchair_capacity:
+                raise ServiceError(
+                    422,
+                    "WHEELCHAIR_CAPACITY_EXCEEDED",
+                    (
+                        f"Adding {late.name} would require {resulting_wheelchairs} wheelchair "
+                        f"spaces, exceeding the hall capacity of {wheelchair_capacity} spaces."
+                    ),
+                    {
+                        "existing_wheelchairs": snapshot.total_wheelchair_users,
+                        "party_wheelchairs": late.wheelchair_count,
+                        "total_wheelchairs": resulting_wheelchairs,
+                        "wheelchair_capacity": wheelchair_capacity,
+                    },
+                )
+            try:
+                updated = add_late_party(snapshot, party=late)
+                updated = EventSnapshot.model_validate(
+                    {
+                        **updated.model_dump(mode="json"),
+                        "event_version": meta.event_version + 1,
+                    }
+                )
+                self.repo.replace_event(
+                    updated,
+                    expected_event_version=meta.event_version,
+                    clear_active_plan=False,
+                )
+            except ValueError as error:
+                raise ServiceError(409, "LATE_RSVP_CONFLICT", str(error)) from error
+            except RepoConflict:
+                continue
+            return self.event_bundle()
+        raise ServiceError(
+            409,
+            "CONCURRENT_MODIFICATION",
+            "Event changed concurrently; refresh and try again",
+        )
 
     def update_constraints(self, constraints: list[Any]) -> dict[str, Any]:
         for _ in range(3):
@@ -289,7 +634,13 @@ class SeatingService:
         }
 
     def start_solve(self, chaos_cap: int | None) -> SolveJob:
-        meta, _ = self.ensure_event()
+        meta, snapshot = self.ensure_event()
+        if not snapshot.parties:
+            raise ServiceError(
+                422,
+                "EMPTY_EVENT",
+                "Add at least one family before generating a plan.",
+            )
         now = utc_now()
         job = SolveJob(
             job_id=str(uuid.uuid4()),
@@ -324,18 +675,23 @@ class SeatingService:
                 name=job.job_id,
                 input=json.dumps(self._workflow_input(job)),
             )
-        except ClientError as error:
+        except (ClientError, BotoCoreError) as error:
             self._mark_failure(
                 job.job_id,
                 JobStatus.FAILED,
                 "WORKFLOW_START_FAILED",
                 "Could not start solve workflow",
             )
+            aws_error = (
+                error.response.get("Error", {}).get("Code", "Unknown")
+                if isinstance(error, ClientError)
+                else type(error).__name__
+            )
             raise ServiceError(
                 502,
                 "WORKFLOW_START_FAILED",
                 "Could not start solve workflow",
-                {"aws_error": error.response.get("Error", {}).get("Code", "Unknown")},
+                {"aws_error": aws_error},
             ) from error
         return job
 
@@ -541,6 +897,7 @@ class SeatingService:
                     expected_latest_plan_version=meta.latest_plan_version,
                     initial_activation=initial_activation,
                     job_id=job_id,
+                    solve_ms=result.solve_ms,
                 )
             except RepoConflict as error:
                 last_conflict = error

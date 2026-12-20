@@ -38,6 +38,7 @@ Resources:
           - GET
           - POST
           - PUT
+          - DELETE
           - OPTIONS
         MaxAge: 300
 
@@ -108,6 +109,24 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /event/reset
             Method: POST
+        AddParty:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /event/parties
+            Method: POST
+        ImportParties:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /event/parties/import
+            Method: POST
+        DeleteParty:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /event/parties/{partyId}
+            Method: DELETE
         UpdateConstraints:
           Type: HttpApi
           Properties:

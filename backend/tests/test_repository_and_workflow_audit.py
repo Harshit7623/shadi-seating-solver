@@ -118,6 +118,62 @@ def test_workflow_failure_and_stale_routes_have_required_inputs():
     assert states["RouteByPersistResult"]["Default"] == "FinishStale"
     assert states["FinishStale"]["Type"] == "Succeed"
     assert states["MarkSucceeded"]["Parameters"]["solveMs.$"] == "$.solveMs"
+    for terminal_state in ("MarkInfeasible", "MarkTimedOut", "MarkFailed"):
+        assert states[terminal_state]["Retry"], f"{terminal_state} missing Retry policy"
+
+
+def test_create_plan_persists_solve_ms_and_job_from_item_overlays_it():
+    repo = bare_repository()
+    repo.client = RecordingTransactionClient()
+    now = utc_now()
+    job = SolveJob(
+        job_id="job-ms",
+        event_version=1,
+        base_plan_version=None,
+        chaos_cap=None,
+        request_id="request-ms",
+        status=JobStatus.RUNNING,
+        created_at=now,
+        updated_at=now,
+    )
+    plan = Plan(
+        plan_version=1,
+        event_version=1,
+        base_plan_version=None,
+        assignments={"A": "T1"},
+        status=PlanStatus.ACTIVE,
+        solver_status=SolverStatus.OPTIMAL,
+        objective_value=100,
+        metrics=PlanMetrics(
+            attendee_count=1,
+            seated_guest_count=1,
+            average_comfort=80,
+            priority_weighted_comfort=80,
+            minimum_party_comfort=80,
+        ),
+    )
+    repo.create_plan(
+        plan,
+        expected_event_version=1,
+        expected_latest_plan_version=0,
+        initial_activation=True,
+        job_id=job.job_id,
+        solve_ms=432,
+    )
+
+    job_update = repo.client.calls[0]["TransactItems"][2]["Update"]
+    assert "solve_ms = :solve_ms" in job_update["UpdateExpression"]
+    assert job_update["ExpressionAttributeValues"][":solve_ms"] == 432
+
+    item = {
+        "status": JobStatus.RUNNING.value,
+        "plan_version": 1,
+        "solve_ms": 432,
+        "payload": job.model_dump_json(),
+    }
+    loaded = repo._job_from_item(item)
+    assert loaded.plan_version == 1
+    assert loaded.solve_ms == 432
 
 
 def test_new_job_item_omits_unset_plan_version_and_create_plan_guards_job():

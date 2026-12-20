@@ -279,15 +279,43 @@ def _generate_parties(rng: random.Random) -> tuple[list[Party], int]:
 def late_party() -> Party:
     return Party(
         id=LATE_PARTY_ID,
-        name="Mishra Late Family",
+        name="Gupta Late Family",
         size=6,
-        wheelchair_count=0,
-        comfort_priority=4,
-        draught_sensitive=False,
+        wheelchair_count=1,
+        comfort_priority=5,
+        draught_sensitive=True,
         side="bride",
-        tags=["late-arrival", "family"],
+        tags=["late-arrival", "family", "elder", "wheelchair", "draught-sensitive"],
         is_late_arrival=True,
     )
+
+
+def late_party_constraint(
+    party: Party | None = None,
+    constraint_id: str = "C007",
+) -> Constraint:
+    late = party or late_party()
+    return Constraint(
+        id=constraint_id,
+        kind=ConstraintKind.MIN_COMFORT,
+        parties=[late.id],
+        strength=ConstraintStrength.HARD,
+        min_comfort=80,
+        label=f"Keep {late.name} warm and accessible",
+    )
+
+
+def _next_late_constraint_id(existing_ids: set[str]) -> str:
+    if "C007" not in existing_ids:
+        return "C007"
+    highest = 7
+    for constraint_id in existing_ids:
+        if constraint_id.startswith("C") and constraint_id[1:].isdigit():
+            highest = max(highest, int(constraint_id[1:]))
+    candidate_num = highest + 1
+    while f"C{candidate_num:03d}" in existing_ids:
+        candidate_num += 1
+    return f"C{candidate_num:03d}"
 
 
 def generate_seed_fixture(seed: int = DEFAULT_EVENT_SEED) -> SeedFixture:
@@ -365,4 +393,12 @@ def add_late_party(
     updated = event.model_copy(deep=True)
     updated.event_version += 1
     updated.parties.append(late.model_copy(update={"is_late_arrival": True}))
+    if not any(
+        constraint.kind == ConstraintKind.MIN_COMFORT and late.id in constraint.parties
+        for constraint in updated.constraints
+    ):
+        existing_ids = {constraint.id for constraint in updated.constraints}
+        updated.constraints.append(
+            late_party_constraint(late, constraint_id=_next_late_constraint_id(existing_ids))
+        )
     return EventSnapshot.model_validate(updated.model_dump())
