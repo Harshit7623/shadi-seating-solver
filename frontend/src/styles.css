@@ -9403,19 +9403,20 @@ body.theme-dusk .stage-highlight-legend .legend-selected {
 }
 
 .fp-table-seats {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 650;
   fill: #433329;
 }
 
 .fp-table-zone {
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 700;
+  letter-spacing: 0.02em;
   fill: #625145;
 }
 
 .fp-heater-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   fill: #7d4d24;
 }
@@ -9434,4 +9435,56 @@ body.theme-dusk .fp-table-zone {
 
 body.theme-dusk .fp-heater-label {
   fill: #72431e;
+}
+
+/* Readability floor: lift sub-10px labels without changing layout geometry */
+.brand-meta,
+.rule-count-chip,
+.rule-type,
+.topbar-cap-select > span,
+.table-code-pill,
+.stage-highlight-legend,
+.inspector-rail-toggle span,
+.sidebar-heading .eyebrow,
+.inspector-top .eyebrow,
+.candidate-head .eyebrow,
+.summary-stat > span {
+  font-size: 10px;
+}
+
+.summary-stat b small,
+.rule-action-button,
+.sidebar-tabs button span,
+.stage-display-controls .toolbar-toggle {
+  font-size: 10.5px;
+}
+
+.sync-status,
+.sidebar-panel > .sidebar-description,
+.rule-content small,
+.quick-rule-prompts-label,
+.quick-rule-prompts button,
+.empty-state-action {
+  font-size: 11px;
+}
+
+.quick-rule-field input {
+  font-size: 11.5px;
+}
+
+@media (max-width: 420px) {
+  .stage-display-controls .toolbar-toggle {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 900px) {
+  .quick-rule-field input,
+  .search-field input,
+  .family-field input,
+  .family-field select,
+  .constraint-form input,
+  .constraint-form select {
+    font-size: 16px;
+  }
 }
