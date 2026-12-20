@@ -9437,8 +9437,11 @@ body.theme-dusk .fp-heater-label {
   fill: #72431e;
 }
 
-/* Readability floor: lift sub-10px labels without changing layout geometry */
-.brand-meta,
+/* =====================================================================
+   WHOLE-APP READABILITY PASS — lift legacy 7–11px rules across all panels
+   ===================================================================== */
+
+/* Tier 1: Eyebrows, badges, pills, legends, and micro-labels (10.5px–11px) */
 .rule-count-chip,
 .rule-type,
 .topbar-cap-select > span,
@@ -9448,33 +9451,165 @@ body.theme-dusk .fp-heater-label {
 .sidebar-heading .eyebrow,
 .inspector-top .eyebrow,
 .candidate-head .eyebrow,
-.summary-stat > span {
-  font-size: 10px;
-}
-
+.summary-stat > span,
+.diff-head .eyebrow,
+.diff-total,
+.metrics-head .eyebrow,
+.metric-grid span,
+.metric-grid b small,
+.movement-head b small,
+.proof-head .eyebrow,
+.proof-compact-aws,
+.party-list-label,
+.family-needs-label,
+.constraint-field-head > span,
+.inspector-rule-note > span,
+.table-comfort b small,
 .summary-stat b small,
-.rule-action-button,
-.sidebar-tabs button span,
-.stage-display-controls .toolbar-toggle {
+.table-label button,
+.empty-plan-card .eyebrow,
+.candidate-title .late-count,
+.diff-count,
+.party-avatar,
+.thermal-legend,
+.sidebar-footer small,
+.rule-highlight-count {
   font-size: 10.5px;
 }
 
-.sync-status,
-.sidebar-panel > .sidebar-description,
-.rule-content small,
-.quick-rule-prompts-label,
-.quick-rule-prompts button,
-.empty-state-action {
+.brand-meta {
   font-size: 11px;
 }
 
-.quick-rule-field input {
+.zone-chip {
+  font-size: 9.5px;
+}
+
+.table-label .detail {
+  margin-left: 4px;
+}
+
+/* Tier 2: Subtitles, helper text, metadata rows, and secondary actions (11.5px–12px) */
+.rule-content small,
+.rule-action-button,
+.sidebar-tabs button span,
+.stage-display-controls .toolbar-toggle,
+.sidebar-panel > .sidebar-description,
+.candidate-panel .sidebar-description,
+.guest-list small,
+.party-list small,
+.diff-row small,
+.diff-empty,
+.cap-label span,
+.cap-block > small,
+.movement-budget > small,
+.candidate-foot,
+.stale-candidate-note,
+.stale-candidate-note small,
+.stale-candidate-card p,
+.proof-note,
+.proof-rows dt,
+.proof-rows dd,
+.accessible-note,
+.table-comfort > div:first-child,
+.inspector-focus,
+.quick-rule-prompts-label,
+.quick-rule-prompts button,
+.quick-rule-hint,
+.text-link-button,
+.empty-copy,
+.empty-state-action,
+.empty-state-box p,
+.empty-plan-card small,
+.family-toggle small,
+.import-mode button small,
+.constraint-field-head small,
+.constraint-party-option small,
+.form-hint,
+.scene-hint,
+.sidebar-footer,
+.rule-inline-add,
+.guest-list button > span,
+.toolbar-toggle,
+.utility-controls .toolbar-toggle,
+.sync-status {
   font-size: 11.5px;
+}
+
+/* Tier 3: Primary UI labels, row titles, buttons, modals, and inputs (12.5px–13.5px) */
+.rule-content b,
+.guest-list b,
+.party-list b,
+.diff-row b,
+.cap-label b,
+.cap-pills button,
+.movement-head,
+.movement-head b,
+.metric-grid b,
+.seat-summary,
+.seat-summary > b span,
+.party-list > div > span:last-child,
+.inspector-rule-note > b,
+.stale-candidate-note b,
+.table-comfort b,
+.proof-trigger,
+.proof-compact-label,
+.view-controls button,
+.mood-toggle button,
+.sidebar-tabs button,
+.sidebar-tabs button.active .tab-count,
+.topbar .button,
+.topbar-cap-select select,
+.candidate-actions .button,
+.empty-plan-card p,
+.empty-plan-card .button,
+.family-toggle b,
+.import-mode button b,
+.family-wheelchair-field select,
+.constraint-form label,
+.constraint-fixed-strength,
+.constraint-party-option b,
+.constraint-party-search input,
+.form-error,
+.modal-head p,
+.quick-rule-field input {
+  font-size: 12.5px;
+}
+
+.seat-summary > b {
+  font-size: 14px;
+}
+
+.candidate-actions.triple .button {
+  padding: 9px 4px;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.summary-stat > b {
+  font-size: 24px;
+}
+
+/* Keep top toolbar single-row alongside zoom stack on 1120px–1280px laptops */
+@media (min-width: 1120px) and (max-width: 1280px) {
+  .view-controls button,
+  .mood-toggle button {
+    padding: 5px 7px;
+    font-size: 10.5px;
+  }
+
+  .topbar .button {
+    font-size: 11.5px;
+  }
 }
 
 @media (max-width: 420px) {
   .stage-display-controls .toolbar-toggle {
-    font-size: 10px;
+    font-size: 10.5px;
+  }
+
+  .summary-stat > b {
+    font-size: 20px;
   }
 }
 
