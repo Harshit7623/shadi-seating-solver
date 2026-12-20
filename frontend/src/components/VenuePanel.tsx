@@ -4,6 +4,9 @@ import {
   Armchair,
   ArrowLeft,
   ArrowRight,
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
   Flame,
   Focus,
   Layers3,
@@ -17,6 +20,8 @@ import {
   Sparkles,
   Sun,
   TriangleAlert,
+  Upload,
+  UserPlus,
   Wind,
 } from "lucide-react";
 import { PlanProof } from "@/components/PlanProof";
@@ -37,7 +42,14 @@ interface VenuePanelProps {
   isSolving: boolean;
   job: SolveJob | null;
   focusRequest?: { ids: string[]; nonce: number } | null;
+  showInspector?: boolean;
+  onCollapseInspector?: () => void;
   onGenerate: () => void;
+  onAddFamily: () => void;
+  onLoadSample: () => void;
+  onImportCsv: () => void;
+  onDownloadTemplate: () => void;
+  isMutatingParties: boolean;
 }
 
 const VIEW_OPTIONS = [
@@ -84,7 +96,14 @@ export function VenuePanel({
   isSolving,
   job,
   focusRequest = null,
+  showInspector = true,
+  onCollapseInspector,
   onGenerate,
+  onAddFamily,
+  onLoadSample,
+  onImportCsv,
+  onDownloadTemplate,
+  isMutatingParties,
 }: VenuePanelProps) {
   const sceneRef = useRef<SceneViewHandle>(null);
   const [viewMode, setViewMode] = useState<"3d" | "svg">("3d");
@@ -98,12 +117,15 @@ export function VenuePanel({
   const selectedTable =
     model.tables.find((table) => table.id === selectedTableId) ?? model.tables[0] ?? null;
   const activeRule = model.rules.find((rule) => rule.id === activeRuleId) ?? null;
-  const displayPlan = candidatePlan ?? activePlan;
-  const metrics = displayPlan?.metrics ?? null;
-  const seatedGuests = metrics?.seated_guest_count ?? model.seatedGuests;
+  const isBlankWedding = model.parties.length === 0;
+  const displayPlan = isBlankWedding ? null : (candidatePlan ?? activePlan);
+  const hasFreshMetrics =
+    displayPlan !== null && displayPlan.event_version === model.eventVersion;
+  const metrics = hasFreshMetrics ? displayPlan.metrics : null;
+  const seatedGuests = isBlankWedding ? 0 : (metrics?.seated_guest_count ?? model.seatedGuests);
   const openSeats = Math.max(0, model.totalSeats - seatedGuests);
-  const averageComfort = metrics?.average_comfort ?? model.averageComfort;
-  const movedGuests = metrics?.moved_existing_guests ?? 0;
+  const averageComfort = isBlankWedding ? 0 : (metrics?.average_comfort ?? model.averageComfort);
+  const movedGuests = isBlankWedding ? 0 : (metrics?.moved_existing_guests ?? 0);
   const hasActivePlan = displayPlan !== null;
   const sceneCandidate = useMemo(() => candidateScenePlan(planDiff), [planDiff]);
 
@@ -187,27 +209,6 @@ export function VenuePanel({
           </button>
         </div>
 
-        <button
-          type="button"
-          className="toolbar-toggle glass-panel"
-          aria-pressed={halos}
-          onClick={() => setHalos((value) => !value)}
-        >
-          <i className={halos ? "toolbar-dot gold" : "toolbar-dot"} />
-          Thermal zones
-        </button>
-
-        <button
-          type="button"
-          className="toolbar-toggle glass-panel"
-          onClick={() => {
-            const index = LABEL_MODES.indexOf(labelMode);
-            setLabelMode(LABEL_MODES[(index + 1) % LABEL_MODES.length] ?? "minimal");
-          }}
-        >
-          <Layers3 size={12} />
-          Table tags: {LABEL_LABELS[labelMode]}
-        </button>
       </div>
 
       <div className="venue-stage" data-venue-mode={viewMode}>
@@ -275,6 +276,39 @@ export function VenuePanel({
           </div>
         ) : null}
 
+        <div className="stage-display-controls glass-panel" role="group" aria-label="Canvas display">
+          <button
+            type="button"
+            className="toolbar-toggle thermal-toggle"
+            role="switch"
+            aria-checked={halos}
+            aria-label="Thermal zones"
+            onClick={() => setHalos((value) => !value)}
+          >
+            <span className={`switch-track${halos ? " on" : ""}`} aria-hidden="true">
+              <span />
+            </span>
+            Thermal zones
+          </button>
+          <button
+            type="button"
+            className="toolbar-toggle"
+            aria-label={`Table tags: ${LABEL_LABELS[labelMode]}. Change table tags mode`}
+            onClick={() => {
+              const index = LABEL_MODES.indexOf(labelMode);
+              setLabelMode(LABEL_MODES[(index + 1) % LABEL_MODES.length] ?? "minimal");
+            }}
+          >
+            <Layers3 size={12} />
+            Table tags: {LABEL_LABELS[labelMode]}
+          </button>
+          <div className="stage-highlight-legend" aria-label="Canvas highlight legend">
+            <span><i className="legend-selected" />Selected</span>
+            <span><i className="legend-access" />Accessible</span>
+            <span><i className="legend-rule" />Rule highlight</span>
+          </div>
+        </div>
+
         {fallbackReason ? (
           <div className="scene-fallback-note" role="status" title={fallbackReason}>
             <TriangleAlert size={13} />
@@ -289,7 +323,80 @@ export function VenuePanel({
           </div>
         ) : null}
 
-        {!hasActivePlan ? (
+        {isBlankWedding ? (
+          <section className="empty-plan-card blank-wedding-card" data-testid="blank-wedding-empty">
+            <span className="eyebrow">
+              <span />
+              A FRESH MANDAP
+            </span>
+            <h2>Your guest list is a blank page</h2>
+            <p>
+              Add your first family or bring a CSV list to start shaping the seating for this
+              wedding. You can add rules, import more families, and generate a verified plan once
+              your guests are in.
+            </p>
+            <div className="blank-card-actions">
+              <button
+                type="button"
+                className="button primary"
+                onClick={onAddFamily}
+                disabled={isMutatingParties}
+                data-testid="blank-add-first-family"
+              >
+                <UserPlus size={14} />
+                Add Your First Family
+              </button>
+              <button
+                type="button"
+                className="button secondary"
+                onClick={onLoadSample}
+                disabled={isMutatingParties}
+                data-testid="blank-load-sample"
+              >
+                <Sparkles size={13} />
+                Load 390-Guest Sample
+              </button>
+            </div>
+            <div className="blank-card-tools">
+              <button
+                type="button"
+                className="text-link-button"
+                onClick={onImportCsv}
+                disabled={isMutatingParties}
+                data-testid="blank-import-csv"
+              >
+                <Upload size={12} />
+                <FileSpreadsheet size={12} />
+                Import CSV
+              </button>
+              <button
+                type="button"
+                className="text-link-button subtle"
+                onClick={onDownloadTemplate}
+                disabled={isMutatingParties}
+                data-testid="blank-download-template"
+              >
+                <Download size={12} />
+                Download CSV Template
+              </button>
+            </div>
+            <div className="blank-card-footer">
+              <button
+                type="button"
+                className="button primary"
+                disabled
+                data-testid="generate-plan"
+                title="Add at least one family before generating a plan"
+              >
+                <Sparkles size={14} />
+                Generate Plan
+              </button>
+              <small>Add a family to unlock the verified solver.</small>
+            </div>
+          </section>
+        ) : null}
+
+        {!isBlankWedding && !hasActivePlan ? (
           <section className="empty-plan-card" data-testid="empty-plan">
             <span className="eyebrow">
               <span />
@@ -359,7 +466,7 @@ export function VenuePanel({
         ) : null}
       </div>
 
-      {selectedTable ? (
+      {showInspector && selectedTable ? (
         <section
           className="table-inspector glass-panel"
           aria-label="Selected table details"
@@ -367,13 +474,28 @@ export function VenuePanel({
         >
           <div className="inspector-top">
             <span className="eyebrow">Selected table</span>
-            <div className="table-navigation">
-              <button type="button" aria-label="Previous table" onClick={() => moveSelection(-1)}>
-                <ArrowLeft size={13} />
-              </button>
-              <button type="button" aria-label="Next table" onClick={() => moveSelection(1)}>
-                <ArrowRight size={13} />
-              </button>
+            <div className="inspector-top-actions">
+              <div className="table-navigation">
+                <button type="button" aria-label="Previous table" onClick={() => moveSelection(-1)}>
+                  <ArrowLeft size={13} />
+                </button>
+                <button type="button" aria-label="Next table" onClick={() => moveSelection(1)}>
+                  <ArrowRight size={13} />
+                </button>
+              </div>
+              {onCollapseInspector ? (
+                <button
+                  type="button"
+                  className="inspector-collapse-button"
+                  aria-label="Collapse Inspector"
+                  aria-expanded="true"
+                  title="Collapse Inspector"
+                  onClick={onCollapseInspector}
+                  data-testid="collapse-inspector"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              ) : null}
             </div>
           </div>
           {activeRule ? (
@@ -386,7 +508,12 @@ export function VenuePanel({
             </div>
           ) : null}
           <div className="table-title">
-            <h3>{selectedTable.label}</h3>
+            <div className="table-title-copy">
+              <h3>{selectedTable.label}</h3>
+              <span className="table-code-pill" data-testid="inspector-table-code">
+                {selectedTable.id}
+              </span>
+            </div>
             <span className={`zone-tag ${selectedTable.zone.toLowerCase()}`}>
               {selectedTable.zone === "Warm" ? (
                 <Flame size={11} />
@@ -481,7 +608,12 @@ export function VenuePanel({
       ) : null}
 
       <div className="plan-summary glass-panel">
-        <PlanProof activePlan={activePlan} eventVersion={model.eventVersion} job={job} compact />
+        <PlanProof
+          activePlan={isBlankWedding ? null : activePlan}
+          eventVersion={model.eventVersion}
+          job={job}
+          compact
+        />
         <div className="summary-stats">
           <div className="summary-stat">
             <span>Seated</span>

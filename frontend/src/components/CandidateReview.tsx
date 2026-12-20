@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   Check,
+  ChevronRight,
   Focus,
   LoaderCircle,
   ShieldCheck,
@@ -35,9 +36,10 @@ interface CandidateReviewProps {
   onSelectCap: (cap: number | null) => void;
   onSolveCap: (cap: number | null) => void;
   onAccept: (plan: Plan) => void;
-  onDiscard: (plan: Plan) => void;
+  onDiscard: (plan: Plan | null) => void;
   onDismissStale: () => void;
   onFocusTables: (ids: string[]) => void;
+  onCollapseInspector?: () => void;
 }
 
 function formatSolveTime(ms: number): string {
@@ -53,6 +55,23 @@ function capBlockText(cap: number | null): string {
   if (cap === null) return "No limit on existing guests moving";
   if (cap === 0) return "No existing guest may move";
   return `Move up to ${cap} existing guests`;
+}
+
+function InspectorCollapseButton({ onCollapse }: { onCollapse?: () => void }) {
+  if (!onCollapse) return null;
+  return (
+    <button
+      type="button"
+      className="inspector-collapse-button"
+      aria-label="Collapse Inspector"
+      aria-expanded="true"
+      title="Collapse Inspector"
+      onClick={onCollapse}
+      data-testid="collapse-inspector"
+    >
+      <ChevronRight size={14} />
+    </button>
+  );
 }
 
 interface CapSelectorProps {
@@ -105,6 +124,7 @@ export function CandidateReview({
   onDiscard,
   onDismissStale,
   onFocusTables,
+  onCollapseInspector,
 }: CandidateReviewProps) {
   const activeLabel = activePlan ? `Plan v${activePlan.plan_version}` : "Your active plan";
 
@@ -118,7 +138,10 @@ export function CandidateReview({
         <div className="candidate-panel">
           <div className="candidate-head">
             <span className="eyebrow">CANDIDATE REVIEW</span>
-            <span className="status-pill blocked">Outdated</span>
+            <div className="candidate-head-actions">
+              <span className="status-pill blocked">Outdated</span>
+              <InspectorCollapseButton onCollapse={onCollapseInspector} />
+            </div>
           </div>
           <div className="stale-candidate-card" role="status" data-testid="stale-candidate-card">
             <TriangleAlert size={19} />
@@ -205,7 +228,10 @@ export function CandidateReview({
         <div className="candidate-panel">
           <div className="candidate-head">
             <span className="eyebrow">CANDIDATE REVIEW</span>
-            <span className="status-pill blocked">No room</span>
+            <div className="candidate-head-actions">
+              <span className="status-pill blocked">No room</span>
+              <InspectorCollapseButton onCollapse={onCollapseInspector} />
+            </div>
           </div>
           <div className="infeasible-card" role="alert" data-testid="candidate-infeasible">
             <TriangleAlert size={19} />
@@ -218,7 +244,17 @@ export function CandidateReview({
             onSelectCap={onSelectCap}
           />
           {hasRecovery ? (
-            <div className="candidate-actions">
+            <div className="candidate-actions triple">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => onDiscard(null)}
+                disabled={isSolving || isApplying}
+                data-testid="discard-candidate"
+              >
+                <X size={13} />
+                {isApplying ? "Cancelling…" : "Cancel review"}
+              </button>
               <button
                 type="button"
                 className="button secondary"
@@ -239,30 +275,27 @@ export function CandidateReview({
                 Try Cap {chaosCapLabel(recovery)}
               </button>
             </div>
-          ) : isChaosFailure ? (
-            <div className="candidate-actions single">
-              <button
-                type="button"
-                className="button primary"
-                onClick={() => onSolveCap(lastCap)}
-                disabled={isSolving || isApplying}
-                data-testid="retry-solve"
-              >
-                <Sparkles size={14} />
-                Retry {chaosCapLabel(lastCap)}
-              </button>
-            </div>
           ) : (
-            <div className="candidate-actions single">
+            <div className="candidate-actions">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => onDiscard(null)}
+                disabled={isSolving || isApplying}
+                data-testid="discard-candidate"
+              >
+                <X size={13} />
+                {isApplying ? "Cancelling…" : "Cancel review"}
+              </button>
               <button
                 type="button"
                 className="button primary"
-                onClick={() => onSolveCap(lastCap ?? chaosCap)}
+                onClick={() => onSolveCap(isChaosFailure ? lastCap : (lastCap ?? chaosCap))}
                 disabled={isSolving || isApplying}
                 data-testid="retry-solve"
               >
                 <Sparkles size={14} />
-                Try again
+                {isChaosFailure ? `Retry ${chaosCapLabel(lastCap)}` : "Try again"}
               </button>
             </div>
           )}
@@ -286,7 +319,10 @@ export function CandidateReview({
         <div className="candidate-panel">
           <div className="candidate-head">
             <span className="eyebrow">CANDIDATE REVIEW</span>
-            <span className="status-pill busy">Solving</span>
+            <div className="candidate-head-actions">
+              <span className="status-pill busy">Solving</span>
+              <InspectorCollapseButton onCollapse={onCollapseInspector} />
+            </div>
           </div>
           <div className="candidate-wait" role="status">
             <LoaderCircle size={17} className="spin" />
@@ -337,9 +373,12 @@ export function CandidateReview({
       <div className="candidate-panel">
         <div className="candidate-head">
           <span className="eyebrow">CANDIDATE REVIEW</span>
-          <span className={`status-pill ${busy ? "busy" : "ok"}`}>
-            {isApplying ? "Applying" : isSolving ? "Solving" : "Ready"}
-          </span>
+          <div className="candidate-head-actions">
+            <span className={`status-pill ${busy ? "busy" : "ok"}`}>
+              {isApplying ? "Applying" : isSolving ? "Solving" : "Ready"}
+            </span>
+            <InspectorCollapseButton onCollapse={onCollapseInspector} />
+          </div>
         </div>
         <div className="candidate-title">
           <h2>{lateName}</h2>
@@ -521,7 +560,7 @@ export function CandidateReview({
           </button>
           <button
             type="button"
-            className="button primary"
+            className="button primary accept-plan-button"
             onClick={() => onAccept(candidatePlan)}
             disabled={busy}
             data-testid="accept-candidate"

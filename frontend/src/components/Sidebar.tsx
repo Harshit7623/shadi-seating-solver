@@ -1,16 +1,19 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
+  Download,
   Flame,
   Heart,
   LockKeyhole,
   Pencil,
   Plus,
   Search,
-  ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
+  Trash2,
   TriangleAlert,
+  Upload,
   Users,
 } from "lucide-react";
 import { ConstraintEditor } from "@/components/ConstraintEditor";
@@ -42,7 +45,13 @@ interface SidebarProps {
   onFocusTables: (ids: string[]) => void;
   staleCandidate: StaleCandidate | null;
   isUpdatingConstraints: boolean;
+  serverError?: string | null;
   onUpdateConstraints: (constraints: Constraint[]) => Promise<boolean>;
+  onAddFamily: () => void;
+  onImportCsv: () => void;
+  onDownloadTemplate: () => void;
+  isMutatingParties: boolean;
+  onDeleteParty: (partyId: string) => Promise<boolean>;
 }
 
 type EditorTarget =
@@ -59,14 +68,53 @@ export function Sidebar({
   onFocusTables,
   staleCandidate,
   isUpdatingConstraints,
+  serverError = null,
   onUpdateConstraints,
+  onAddFamily,
+  onImportCsv,
+  onDownloadTemplate,
+  isMutatingParties,
+  onDeleteParty,
 }: SidebarProps) {
   const [tab, setTab] = useState<"rules" | "guests">("rules");
   const [query, setQuery] = useState("");
   const [quickText, setQuickText] = useState("");
   const [quickHint, setQuickHint] = useState<string | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
+  const [ruleListHasMore, setRuleListHasMore] = useState(false);
+  const ruleListRef = useRef<HTMLDivElement | null>(null);
   const quickPrompts = useMemo(() => quickRulePrompts(model), [model]);
+
+  const updateRuleListOverflow = useCallback(() => {
+    const list = ruleListRef.current;
+    if (!list) {
+      setRuleListHasMore(false);
+      return;
+    }
+    setRuleListHasMore(list.scrollHeight - list.scrollTop - list.clientHeight > 12);
+  }, []);
+
+  useEffect(() => {
+    if (tab !== "rules") {
+      setRuleListHasMore(false);
+      return;
+    }
+    const list = ruleListRef.current;
+    if (!list) return;
+    updateRuleListOverflow();
+    list.addEventListener("scroll", updateRuleListOverflow, { passive: true });
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(updateRuleListOverflow);
+      observer.observe(list);
+    }
+    window.addEventListener("resize", updateRuleListOverflow);
+    return () => {
+      list.removeEventListener("scroll", updateRuleListOverflow);
+      observer?.disconnect();
+      window.removeEventListener("resize", updateRuleListOverflow);
+    };
+  }, [tab, model.rules.length, updateRuleListOverflow]);
 
   const openQuickSuggestion = (text: string) => {
     const result = parseRuleSuggestion(text, model);
@@ -74,6 +122,14 @@ export function Sidebar({
     if (result.draft) {
       setEditor({ mode: "add", draft: result.draft });
     }
+  };
+
+  const deleteRule = async (ruleId: string, label: string) => {
+    if (!window.confirm(`Delete "${label}"? The next solve will no longer use this rule.`)) return;
+    const saved = await onUpdateConstraints(
+      constraints.filter((constraint) => constraint.id !== ruleId),
+    );
+    if (saved && activeRuleId === ruleId) onChangeRule(null);
   };
 
   const filteredParties = useMemo(() => {
@@ -97,8 +153,11 @@ export function Sidebar({
           className={tab === "rules" ? "active" : ""}
           onClick={() => setTab("rules")}
         >
-          <ShieldCheck size={14} />
-          Rules <span>({model.rules.length})</span>
+          <span className="tab-label">
+            <SlidersHorizontal size={14} strokeWidth={1.75} aria-hidden="true" />
+            Rules
+          </span>
+          <span className="tab-count">{model.rules.length}</span>
         </button>
         <button
           type="button"
@@ -107,8 +166,11 @@ export function Sidebar({
           className={tab === "guests" ? "active" : ""}
           onClick={() => setTab("guests")}
         >
-          <Users size={14} />
-          Guests <span>({model.attendeeCount})</span>
+          <span className="tab-label">
+            <Users size={14} strokeWidth={1.75} aria-hidden="true" />
+            Guests
+          </span>
+          <span className="tab-count">{model.attendeeCount}</span>
         </button>
       </div>
 
@@ -130,9 +192,31 @@ export function Sidebar({
               </span>
             </div>
           ) : null}
+          <div className="sidebar-heading">
+            <div className="sidebar-heading-copy">
+              <span className="eyebrow">HOUSE RULES</span>
+              <h2>Made to feel right</h2>
+            </div>
+            <div className="sidebar-heading-actions">
+              <button
+                type="button"
+                className="rule-inline-add"
+                onClick={() => setEditor({ mode: "add" })}
+                disabled={isUpdatingConstraints}
+                data-testid="add-rule"
+                aria-label="Add rule"
+              >
+                <Plus size={11} />
+                Add
+              </button>
+            </div>
+          </div>
+          <p className="sidebar-description">
+            A few gentle wishes and firm must-haves, translated into rules the solver can honor.
+          </p>
           <div className="quick-rule" data-testid="quick-rule">
             <label className="quick-rule-field">
-              <Sparkles size={12} />
+              <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
               <input
                 type="text"
                 value={quickText}
@@ -146,7 +230,7 @@ export function Sidebar({
                     openQuickSuggestion(quickText);
                   }
                 }}
-                placeholder="Ask in English or Hinglish… e.g. 'Verma aur Sharma ko alag rakhna'"
+                placeholder="e.g. 'Keep Verma & Sharma apart'"
                 aria-label="Quick rule in English or Hinglish"
                 maxLength={160}
                 disabled={isUpdatingConstraints}
@@ -160,10 +244,11 @@ export function Sidebar({
                 title="Open a reviewable draft"
                 data-testid="quick-rule-submit"
               >
-                <ArrowRight size={12} />
+                <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </label>
             <div className="quick-rule-prompts" aria-label="Quick rule ideas">
+              <span className="quick-rule-prompts-label">Try:</span>
               {quickPrompts.map((prompt, index) => (
                 <button
                   key={prompt}
@@ -184,24 +269,26 @@ export function Sidebar({
                 {quickHint}
               </p>
             ) : null}
-            <small>Local helper · opens a draft to review; nothing saves automatically.</small>
           </div>
-          <button
-            type="button"
-            className="rule-add-button"
-            onClick={() => setEditor({ mode: "add" })}
-            disabled={isUpdatingConstraints}
-            data-testid="add-rule"
-            aria-label="Add rule"
+          <div
+            className={`rule-list${ruleListHasMore ? " has-more" : ""}`}
+            ref={ruleListRef}
           >
-            <Plus size={11} />
-            Add Rule Manually
-          </button>
-          <div className="rule-list">
             {model.rules.length === 0 ? (
-              <p className="empty-copy">
-                No rules yet. Add a typed rule to guide the next solve.
-              </p>
+              <div className="empty-state-box" data-testid="rules-empty-state">
+                <Sparkles size={18} strokeWidth={1.75} aria-hidden="true" />
+                <p>No rules yet. Add a typed rule to guide the next solve.</p>
+                <button
+                  type="button"
+                  className="empty-state-action"
+                  onClick={() => setEditor({ mode: "add" })}
+                  disabled={isUpdatingConstraints}
+                  data-testid="empty-add-rule"
+                >
+                  <Plus size={12} strokeWidth={1.75} aria-hidden="true" />
+                  Add Rule
+                </button>
+              </div>
             ) : (
               model.rules.map((rule) => {
                 const Icon = RULE_ICONS[rule.kind];
@@ -224,29 +311,44 @@ export function Sidebar({
                       title={`${rule.meta}${rule.tableIds.length > 0 ? " · Click to focus in 3D" : ""}`}
                     >
                       <span className="rule-icon">
-                        <Icon size={17} />
+                        <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
                       </span>
                       <span className="rule-content">
                         <b>{rule.label}</b>
                         <small>{rule.meta}</small>
                         <span className={`rule-type ${rule.strength}`}>
                           <span />
-                          {rule.strength === "hard" ? "Hard constraint" : "Soft preference"}
+                          {rule.strength === "hard" ? "Hard constraint" : "Soft constraint"}
                         </span>
                       </span>
-                      {chosen ? <Check size={12} className="rule-check" /> : null}
+                      <Check size={12} strokeWidth={1.75} className="rule-check" aria-hidden="true" />
                     </button>
-                    <button
-                      type="button"
-                      className="rule-edit-button"
-                      onClick={() => setEditor({ mode: "edit", id: rule.id })}
-                      disabled={isUpdatingConstraints}
-                      aria-label={`Edit ${rule.label}`}
-                      title="Edit rule"
-                      data-testid={`edit-rule-${rule.id}`}
-                    >
-                      <Pencil size={11} />
-                    </button>
+                    <div className="rule-actions">
+                      <button
+                        type="button"
+                        className="rule-action-button"
+                        onClick={() => setEditor({ mode: "edit", id: rule.id })}
+                        disabled={isUpdatingConstraints}
+                        aria-label={`Edit ${rule.label}`}
+                        title="Edit rule"
+                        data-testid={`edit-rule-${rule.id}`}
+                      >
+                        <Pencil size={11} />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="rule-action-button rule-delete-button"
+                        onClick={() => void deleteRule(rule.id, rule.label)}
+                        disabled={isUpdatingConstraints}
+                        aria-label={`Delete ${rule.label}`}
+                        title="Delete rule"
+                        data-testid={`delete-rule-${rule.id}`}
+                      >
+                        <Trash2 size={11} />
+                        <span>Delete</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })
@@ -254,7 +356,48 @@ export function Sidebar({
           </div>
         </div>
       ) : (
-        <div className="sidebar-panel" role="tabpanel" aria-label="Guest roster">
+        <div className="sidebar-panel guest-panel" role="tabpanel" aria-label="Guest roster">
+          <div className="guest-panel-head">
+            <div className="sidebar-heading-copy">
+              <span className="eyebrow">GUEST LIST</span>
+              <h2>Families</h2>
+            </div>
+            <div className="guest-head-actions">
+              <button
+                type="button"
+                className="rule-inline-add guest-add-button"
+                onClick={onAddFamily}
+                disabled={isMutatingParties}
+                data-testid="add-family-button"
+                aria-label="Add Family"
+              >
+                <Plus size={11} />
+                Add Family
+              </button>
+            </div>
+          </div>
+          <div className="guest-list-tools">
+            <button
+              type="button"
+              className="text-link-button"
+              onClick={onImportCsv}
+              disabled={isMutatingParties}
+              data-testid="import-csv-button"
+            >
+              <Upload size={11} />
+              Import CSV
+            </button>
+            <button
+              type="button"
+              className="text-link-button subtle"
+              onClick={onDownloadTemplate}
+              disabled={isMutatingParties}
+              data-testid="download-csv-template-button"
+            >
+              <Download size={11} />
+              Download CSV Template
+            </button>
+          </div>
           <label className="search-field">
             <Search size={13} />
             <input
@@ -267,39 +410,72 @@ export function Sidebar({
           </label>
           <div className="guest-list" data-testid="guest-list">
             {filteredParties.length === 0 ? (
-              <p className="sidebar-description">No families match “{query}”.</p>
+              model.parties.length === 0 ? (
+                <div className="empty-state-box" data-testid="guests-empty-state">
+                  <Users size={18} strokeWidth={1.75} aria-hidden="true" />
+                  <p>No families yet. Add a family or import a CSV to begin.</p>
+                  <button
+                    type="button"
+                    className="empty-state-action"
+                    onClick={onAddFamily}
+                    disabled={isMutatingParties}
+                    data-testid="empty-add-family"
+                  >
+                    <Plus size={12} strokeWidth={1.75} aria-hidden="true" />
+                    Add Family
+                  </button>
+                </div>
+              ) : (
+                <p className="sidebar-description">No families match “{query}”.</p>
+              )
             ) : (
               filteredParties.map((party) => {
                 const canSelect = party.tableId !== null;
                 const active = canSelect && party.tableId === selectedTableId;
                 return (
-                  <button
+                  <div
                     key={party.id}
-                    type="button"
-                    className={active ? "active" : ""}
-                    disabled={!canSelect}
-                    onClick={() => {
-                      if (party.tableId) {
-                        onSelectTable(party.tableId);
-                        onFocusTables([party.tableId]);
-                      }
-                    }}
-                    aria-label={
-                      canSelect
-                        ? `${party.name}, ${party.size} guests at ${party.tableLabel}`
-                        : `${party.name}, ${party.size} guests, unassigned`
-                    }
-                    data-testid={`guest-${party.id}`}
+                    className={`guest-row${active ? " active" : ""}`}
+                    data-testid={`guest-row-${party.id}`}
                   >
-                    <span>{party.size}</span>
-                    <div>
-                      <b>{party.name}</b>
-                      <small>
-                        {party.tag} · {party.tableLabel ?? "Unassigned"}
-                      </small>
-                    </div>
-                    {canSelect ? <ArrowRight size={12} /> : null}
-                  </button>
+                    <button
+                      type="button"
+                      className={`guest-row-main${active ? " active" : ""}`}
+                      disabled={!canSelect}
+                      onClick={() => {
+                        if (party.tableId) {
+                          onSelectTable(party.tableId);
+                          onFocusTables([party.tableId]);
+                        }
+                      }}
+                      aria-label={
+                        canSelect
+                          ? `${party.name}, ${party.size} guests at ${party.tableLabel}`
+                          : `${party.name}, ${party.size} guests, unassigned`
+                      }
+                      data-testid={`guest-${party.id}`}
+                    >
+                      <span>{party.size}</span>
+                      <div>
+                        <b>{party.name}</b>
+                        <small>
+                          {party.tag} · {party.tableLabel ?? "Unassigned"}
+                        </small>
+                      </div>
+                      {canSelect ? <ArrowRight size={12} /> : null}
+                    </button>
+                    <button
+                      type="button"
+                      className="guest-delete-button"
+                      onClick={() => void onDeleteParty(party.id)}
+                      disabled={isMutatingParties}
+                      aria-label={`Delete ${party.name}`}
+                      title={`Delete ${party.name}`}
+                      data-testid={`delete-party-${party.id}`}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 );
               })
             )}
@@ -320,6 +496,7 @@ export function Sidebar({
           constraints={constraints}
           model={model}
           isSaving={isUpdatingConstraints}
+          serverError={serverError}
           onClose={() => setEditor(null)}
           onSave={onUpdateConstraints}
         />

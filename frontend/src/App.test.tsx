@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/App";
+import { latePartyEligibleForCleanup } from "@/hooks/useEventFlow";
 import { ApiClientError } from "@/api/client";
 import type {
   EventResponse,
@@ -11,6 +12,7 @@ import type {
   PlanMetrics,
 } from "@/types/contracts";
 import {
+  TEST_ASSIGNMENTS,
   TEST_CONSTRAINTS,
   TEST_LATE_PARTY,
   TEST_PARTIES,
@@ -28,6 +30,9 @@ const api = vi.hoisted(() => ({
   getCurrentPlan: vi.fn(),
   updateConstraints: vi.fn(),
   addLateRsvp: vi.fn(),
+  addParty: vi.fn(),
+  importParties: vi.fn(),
+  deleteParty: vi.fn(),
   acceptPlan: vi.fn(),
   discardPlan: vi.fn(),
 }));
@@ -81,14 +86,60 @@ describe("App event flow", () => {
     expect(within(inspector).getByText(/Locked party assignment/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("rule-C001"));
+    expect(screen.getByTestId("rule-card-C001").querySelector(".rule-check")).not.toBeNull();
+    expect(screen.getByTestId("rule-card-C002").querySelector(".rule-check")).not.toBeNull();
+    expect(screen.getByTestId("rule-card-C001").querySelector(".rule-icon svg")).not.toBeNull();
 
     expect(screen.getByText("Keep the two families apart: 2 tables")).toBeInTheDocument();
     expect(document.querySelectorAll(".fp-rule-ring")).toHaveLength(2);
   });
 
-  it("asks for confirmation before resetting and returns to the empty preview", async () => {
+  it("renders the original lotus emblem, Lucide tabs with count pills, and centered empty states", async () => {
+    api.getEvent.mockResolvedValue(makeBlankResponse());
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+    await screen.findByTestId("blank-wedding-empty");
+
+    const emblem = container.querySelector(".brand-mark svg");
+    expect(emblem).not.toBeNull();
+    expect(emblem).toHaveAttribute("viewBox", "0 0 24 24");
+    expect(emblem).toHaveAttribute("width", "18");
+    expect(emblem).toHaveAttribute("height", "18");
+    expect(emblem).toHaveAttribute("stroke", "currentColor");
+    expect(emblem?.querySelectorAll("path")).toHaveLength(6);
+    expect(screen.getByText("A place for everyone.")).toBeInTheDocument();
+    expect(container.querySelector(".brand-meta")).toHaveTextContent(
+      /^\d+ Tables · \d+ Seats$/,
+    );
+
+    const rulesTab = screen.getByRole("tab", { name: /Rules/ });
+    const guestsTab = screen.getByRole("tab", { name: /Guests/ });
+    expect(rulesTab.querySelector(".lucide-sliders-horizontal")).not.toBeNull();
+    expect(guestsTab.querySelector(".lucide-users")).not.toBeNull();
+    expect(rulesTab.querySelector(".tab-count")).toHaveTextContent("0");
+    expect(guestsTab.querySelector(".tab-count")).toHaveTextContent("0");
+
+    const rulesEmpty = screen.getByTestId("rules-empty-state");
+    expect(within(rulesEmpty).getByText("No rules yet. Add a typed rule to guide the next solve.")).toBeInTheDocument();
+    expect(rulesEmpty.querySelector("svg.lucide-sparkles")).not.toBeNull();
+    await user.click(screen.getByTestId("empty-add-rule"));
+    expect(screen.getByRole("dialog", { name: "Add a rule" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close dialog" }));
+
+    await user.click(guestsTab);
+    const guestsEmpty = screen.getByTestId("guests-empty-state");
+    expect(within(guestsEmpty).getByText("No families yet. Add a family or import a CSV to begin.")).toBeInTheDocument();
+    expect(guestsEmpty.querySelector("svg.lucide-users")).not.toBeNull();
+    await user.click(screen.getByTestId("empty-add-family"));
+    expect(screen.getByRole("dialog", { name: "Add a family" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close dialog" }));
+  });
+
+  it("opens the reset popover, dismisses it, resets blank, and restores the sample", async () => {
     api.getEvent.mockResolvedValue(makeEventResponse());
-    api.resetEvent.mockResolvedValue(makeEventResponse({ withPlan: false }));
+    api.resetEvent
+      .mockResolvedValueOnce(makeBlankResponse())
+      .mockResolvedValueOnce(makeEventResponse({ withPlan: false }));
     const user = userEvent.setup();
 
     render(<App />);
@@ -96,23 +147,139 @@ describe("App event flow", () => {
     await screen.findByTestId("floorplan-svg");
     await user.selectOptions(screen.getByTestId("chaos-cap-select"), "0");
     expect(screen.getByTestId("chaos-cap-select")).toHaveValue("0");
-    await user.click(screen.getByRole("button", { name: "Reset event" }));
+    await user.click(screen.getByTestId("reset-menu-trigger"));
 
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Start the event afresh?");
-    await user.click(screen.getByRole("button", { name: "Keep current plan" }));
+    const menu = screen.getByRole("menu", { name: "Reset event options" });
+    expect(within(menu).getByRole("menuitem", { name: /Start Blank Wedding \(0 guests\)/ })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: /Load 390-Guest Sample \(Unseated\)/ })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(api.resetEvent).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Reset event" }));
-    await user.click(screen.getByTestId("confirm-reset"));
-
-    await waitFor(() => expect(api.resetEvent).toHaveBeenCalledTimes(1));
-    await screen.findByText(
-      "The event was reset to the initial guest list. Generate a new verified plan when ready.",
-    );
-    expect(await screen.findByTestId("empty-plan")).toBeInTheDocument();
+    await user.click(screen.getByTestId("reset-menu-trigger"));
+    await user.click(screen.getByTestId("reset-blank-option"));
+    await waitFor(() => expect(api.resetEvent).toHaveBeenCalledWith("blank", expect.anything()));
+    await screen.findByText("Started a blank wedding — add families to begin");
+    expect(await screen.findByTestId("blank-wedding-empty")).toBeInTheDocument();
+    expect(screen.getByTestId("generate-plan")).toBeDisabled();
     expect(screen.getByTestId("chaos-cap-select")).toHaveValue("20");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("blank-load-sample"));
+    await waitFor(() => expect(api.resetEvent).toHaveBeenCalledWith("sample", expect.anything()));
+    await screen.findByText("Loaded 390-guest winter wedding sample (unseated)");
+    expect(await screen.findByTestId("empty-plan")).toBeInTheDocument();
+    expect(screen.queryByTestId("blank-wedding-empty")).not.toBeInTheDocument();
+  });
+
+  it("shows the blank guest state, adds and deletes a family, and disables Keep Apart until two families exist", async () => {
+    const blank = makeBlankResponse();
+    const withFamily: EventResponse = {
+      ...blank,
+      meta: { event_version: 5, active_plan_version: null, latest_plan_version: 0 },
+      event: makeEventSnapshot({
+        event_version: 5,
+        parties: [makeFamilyParty("P001", "Verma Family", 5)],
+        constraints: [],
+      }),
+    };
+    api.getEvent.mockResolvedValue(blank);
+    api.addParty.mockResolvedValue(withFamily);
+    api.deleteParty.mockResolvedValue({ ...blank, meta: { event_version: 6, active_plan_version: null, latest_plan_version: 0 }, event: makeEventSnapshot({ event_version: 6, parties: [], constraints: [] }) });
+    const user = userEvent.setup();
+
+    render(<App />);
+    await screen.findByTestId("blank-wedding-empty");
+    const seatedStat = screen.getByText("Seated").closest(".summary-stat");
+    expect(seatedStat).toHaveTextContent("0 / 32");
+
+    await user.click(screen.getByTestId("add-rule"));
+    expect(screen.getByTestId("keep-apart-unavailable")).toHaveTextContent("fewer than 2 families");
+    expect(screen.getByTestId("save-constraint")).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Close dialog" }));
+
+    await user.click(screen.getByTestId("blank-add-first-family"));
+    const dialog = screen.getByRole("dialog", { name: "Add a family" });
+    await user.type(within(dialog).getByTestId("family-name"), "Verma Family");
+    await user.clear(within(dialog).getByTestId("family-size"));
+    await user.type(within(dialog).getByTestId("family-size"), "5");
+    await user.selectOptions(within(dialog).getByTestId("family-wheelchair"), "1");
+    await user.click(within(dialog).getByTestId("family-elderly"));
+    await user.click(within(dialog).getByTestId("add-family-submit"));
+
+    await waitFor(() =>
+      expect(api.addParty).toHaveBeenCalledWith(
+        {
+          name: "Verma Family",
+          size: 5,
+          wheelchair_count: 1,
+          elderly: true,
+          draught_sensitive: false,
+          infant: false,
+        },
+        expect.anything(),
+      ),
+    );
+    await screen.findByText("Added Verma Family (5 guests) to the guest list.");
+    expect(screen.getByTestId("flow-notice").closest(".flow-banner-layer")).not.toBeNull();
+    expect(screen.queryByTestId("blank-wedding-empty")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("empty-plan")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /Guests/ }));
+    expect(screen.getByTestId("guest-P001")).toHaveTextContent("Verma Family");
+    await user.click(screen.getByTestId("delete-party-P001"));
+    await waitFor(() => expect(api.deleteParty).toHaveBeenCalledWith("P001", expect.anything()));
+    await screen.findByText("Removed Verma Family from the guest list.");
+    expect(await screen.findByTestId("blank-wedding-empty")).toBeInTheDocument();
+  });
+
+  it("imports a CSV from the blank state in append mode after showing the preview", async () => {
+    const blank = makeBlankResponse();
+    const parties = [
+      { name: "Iyer Family", size: 3, wheelchair_count: 0, elderly: false, draught_sensitive: false, infant: false },
+      { name: "Bose Family", size: 2, wheelchair_count: 0, elderly: false, draught_sensitive: false, infant: true },
+    ];
+    const imported: EventResponse = {
+      ...blank,
+      meta: { event_version: 5, active_plan_version: null, latest_plan_version: 0 },
+      event: makeEventSnapshot({
+        event_version: 5,
+        parties: [
+          makeFamilyParty("P001", "Iyer Family", 3),
+          makeFamilyParty("P002", "Bose Family", 2),
+        ],
+        constraints: [],
+      }),
+    };
+    api.getEvent.mockResolvedValue(blank);
+    api.importParties.mockResolvedValue(imported);
+    const user = userEvent.setup();
+
+    render(<App />);
+    await screen.findByTestId("blank-wedding-empty");
+    await user.click(screen.getByTestId("blank-import-csv"));
+    const dialog = screen.getByRole("dialog", { name: "Import families" });
+    expect(within(dialog).getByTestId("import-csv-submit")).toBeDisabled();
+
+    const csv = [
+      "party_name,size,wheelchair_count,elderly,draught_sensitive,infant",
+      "\"Iyer Family\",3,0,false,false,false",
+      "Bose Family,2,0,false,false,true",
+    ].join("\n");
+    const file = new File([csv], "families.csv", { type: "text/csv" });
+    Object.defineProperty(file, "text", { value: async () => csv });
+    await user.upload(within(dialog).getByTestId("import-csv-input"), file);
+
+    expect(await within(dialog).findByTestId("csv-preview")).toHaveTextContent("2 families · 5 guests");
+    await user.click(within(dialog).getByTestId("import-mode-append"));
+    await user.click(within(dialog).getByTestId("import-csv-submit"));
+    await waitFor(() =>
+      expect(api.importParties).toHaveBeenCalledWith({ mode: "append", parties }, expect.anything()),
+    );
+    await screen.findByText("Imported 2 families (5 guests).");
+    expect(await screen.findByTestId("empty-plan")).toBeInTheDocument();
   });
 
   it("surfaces an infeasible job and keeps the generate action available", async () => {
@@ -155,6 +322,31 @@ describe("App event flow", () => {
       within(screen.getByTestId("table-inspector")).getByRole("heading", { name: "Table 02" }),
     ).toBeInTheDocument();
   });
+
+  it("collapses the right inspector into a rail and auto-expands for a rule or table selection", async () => {
+    api.getEvent.mockResolvedValue(makeEventResponse());
+    const user = userEvent.setup();
+
+    render(<App />);
+    await screen.findByTestId("floorplan-svg");
+    expect(screen.getByTestId("table-inspector")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("collapse-inspector"));
+    expect(screen.queryByTestId("table-inspector")).not.toBeInTheDocument();
+    expect(screen.getByTestId("expand-inspector")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("workspace")).toHaveClass("inspector-collapsed");
+
+    await user.click(screen.getByTestId("rule-C001"));
+    expect(screen.getByTestId("table-inspector")).toBeInTheDocument();
+    expect(screen.getByTestId("workspace")).not.toHaveClass("inspector-collapsed");
+
+    await user.click(screen.getByTestId("collapse-inspector"));
+    await user.click(screen.getByTestId("table-T02"));
+    expect(
+      within(screen.getByTestId("table-inspector")).getByRole("heading", { name: "Table 02" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("workspace")).not.toHaveClass("inspector-collapsed");
+  });
 });
 
 
@@ -179,7 +371,7 @@ const CANDIDATE_METRICS: PlanMetrics = {
 const CANDIDATE_DIFF: PlanDiff = {
   has_previous: true,
   added_parties: [
-    { party_id: "P111", name: "Mishra Late Family", size: 6, table_id: "T03" },
+    { party_id: "P111", name: "Gupta Late Family", size: 6, table_id: "T03" },
   ],
   moved_parties: [
     { party_id: "P02", name: "Meera's Family", size: 3, from_table: "T02", to_table: "T03" },
@@ -264,6 +456,8 @@ describe("Phase 5 late RSVP, Chaos Cap and candidate review", () => {
     await screen.findByTestId("floorplan-svg");
 
     expect(screen.getByTestId("add-late-rsvp")).toHaveTextContent("Add Late RSVP (+6)");
+    await user.click(screen.getByTestId("collapse-inspector"));
+    expect(screen.getByTestId("expand-inspector")).toBeInTheDocument();
     await user.click(screen.getByTestId("add-late-rsvp"));
 
     await waitFor(() => expect(api.addLateRsvp).toHaveBeenCalledTimes(1));
@@ -272,10 +466,12 @@ describe("Phase 5 late RSVP, Chaos Cap and candidate review", () => {
     );
 
     const review = await screen.findByTestId("candidate-review");
-    expect(within(review).getByRole("heading", { name: "Mishra Late Family" })).toBeInTheDocument();
+    expect(screen.queryByTestId("expand-inspector")).not.toBeInTheDocument();
+    expect(within(review).getByTestId("collapse-inspector")).toBeInTheDocument();
+    expect(within(review).getByRole("heading", { name: "Gupta Late Family" })).toBeInTheDocument();
     expect(within(review).getByText("+6 late guests")).toBeInTheDocument();
     expect(within(review).getByTestId("cap-pill-20")).toHaveAttribute("aria-pressed", "true");
-    expect(within(review).getByTestId("diff-added-P111")).toHaveTextContent("Mishra Late Family");
+    expect(within(review).getByTestId("diff-added-P111")).toHaveTextContent("Gupta Late Family");
     expect(within(review).getByTestId("diff-moved-P02")).toHaveTextContent("Meera's Family");
     expect(within(review).getByTestId("diff-moved-P02")).toHaveTextContent("Table 02");
     expect(within(review).getByTestId("diff-moved-P02")).toHaveTextContent("Table 03");
@@ -361,6 +557,160 @@ describe("Phase 5 late RSVP, Chaos Cap and candidate review", () => {
     expect(within(review).getByTestId("cap-pill-20")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("discards a feasible late-RSVP candidate, deletes the unassigned late family, and re-enables the late RSVP action", async () => {
+    const baseline = makeEventResponse();
+    const late = makeLateResponse();
+    const candidate = makeCandidate();
+    const withCandidate = makeCandidateResponse();
+    const activePlan = baseline.active_plan;
+    const afterDelete: EventResponse = {
+      meta: { event_version: 5, active_plan_version: 2, latest_plan_version: 3 },
+      event: makeEventSnapshot({ event_version: 5 }),
+      active_plan: activePlan,
+      candidate_plan: null,
+      late_party: { ...TEST_LATE_PARTY, tags: [...TEST_LATE_PARTY.tags] },
+    };
+    api.getEvent
+      .mockResolvedValueOnce(baseline)
+      .mockResolvedValueOnce(withCandidate)
+      .mockResolvedValueOnce(afterDelete);
+    api.addLateRsvp.mockResolvedValue(late);
+    api.startSolve.mockResolvedValue({ jobId: "job-late" });
+    api.getJob.mockResolvedValue({
+      job: {
+        ...makeJob("SUCCEEDED"),
+        job_id: "job-late",
+        event_version: 4,
+        base_plan_version: 2,
+        chaos_cap: 20,
+        plan_version: 3,
+      },
+      plan: candidate,
+      diff: CANDIDATE_DIFF,
+    });
+    api.discardPlan.mockResolvedValue({
+      plan: { ...candidate, status: "DISCARDED" },
+      diff: CANDIDATE_DIFF,
+      event: late.event,
+    });
+    api.deleteParty.mockResolvedValue(afterDelete);
+    const user = userEvent.setup();
+
+    render(<App />);
+    await screen.findByTestId("floorplan-svg");
+    await user.click(screen.getByTestId("add-late-rsvp"));
+    const review = await screen.findByTestId("candidate-review");
+    await user.click(within(review).getByTestId("discard-candidate"));
+
+    await waitFor(() =>
+      expect(api.discardPlan).toHaveBeenCalledWith(3, 4, expect.anything()),
+    );
+    await waitFor(() =>
+      expect(api.deleteParty).toHaveBeenCalledWith("P111", expect.anything()),
+    );
+    await waitFor(() => expect(api.getEvent).toHaveBeenCalledTimes(3));
+    await screen.findByText(
+      "Candidate plan v3 discarded. Removed Gupta Late Family from the guest list. Your active plan is unchanged.",
+    );
+    expect(screen.queryByTestId("candidate-review")).not.toBeInTheDocument();
+    expect(screen.getByTestId("add-late-rsvp")).toBeEnabled();
+    expect(screen.getByTestId("add-late-rsvp")).toHaveTextContent("Add Late RSVP (+6)");
+  });
+
+  it("cancels an infeasible K=0 review, removes the unassigned late family, and returns to the table inspector", async () => {
+    const baseline = makeEventResponse();
+    const late = makeLateResponse();
+    const afterDelete: EventResponse = {
+      meta: { event_version: 5, active_plan_version: 2, latest_plan_version: 2 },
+      event: makeEventSnapshot({ event_version: 5 }),
+      active_plan: baseline.active_plan,
+      candidate_plan: null,
+      late_party: { ...TEST_LATE_PARTY, tags: [...TEST_LATE_PARTY.tags] },
+    };
+    api.getEvent.mockResolvedValueOnce(baseline).mockResolvedValueOnce(afterDelete);
+    api.addLateRsvp.mockResolvedValue(late);
+    api.startSolve.mockResolvedValue({ jobId: "job-zero" });
+    api.getJob.mockResolvedValue({
+      job: {
+        ...makeJob("INFEASIBLE"),
+        job_id: "job-zero",
+        event_version: 4,
+        base_plan_version: 2,
+        chaos_cap: 0,
+        plan_version: null,
+        error_code: "INFEASIBLE_WITH_CHAOS_CAP",
+        error_message: "No plan fits within chaos cap 0",
+      },
+      plan: null,
+      diff: null,
+    });
+    api.deleteParty.mockResolvedValue(afterDelete);
+    const user = userEvent.setup();
+
+    render(<App />);
+    await screen.findByTestId("floorplan-svg");
+    fireEvent.change(screen.getByTestId("chaos-cap-select"), { target: { value: "0" } });
+    await user.click(screen.getByTestId("add-late-rsvp"));
+    await screen.findByTestId("candidate-infeasible");
+    const cancel = screen.getByTestId("discard-candidate");
+    expect(cancel).toHaveTextContent("Cancel review");
+    expect(screen.getByTestId("try-cap-20")).toBeInTheDocument();
+    expect(screen.getByTestId("retry-current-cap")).toBeInTheDocument();
+
+    await user.click(cancel);
+
+    await waitFor(() =>
+      expect(api.deleteParty).toHaveBeenCalledWith("P111", expect.anything()),
+    );
+    await waitFor(() => expect(api.getEvent).toHaveBeenCalledTimes(2));
+    expect(api.discardPlan).not.toHaveBeenCalled();
+    await screen.findByText(
+      "Review cancelled. Removed Gupta Late Family from the guest list. Your active plan is unchanged.",
+    );
+    expect(screen.queryByTestId("candidate-review")).not.toBeInTheDocument();
+    expect(screen.getByTestId("table-inspector")).toBeInTheDocument();
+    expect(screen.getByTestId("add-late-rsvp")).toBeEnabled();
+    expect(screen.getByTestId("add-late-rsvp")).toHaveTextContent("Add Late RSVP (+6)");
+  });
+
+  it("never deletes a late party that is already assigned in the active committed plan", async () => {
+    const late = makeLateResponse();
+    const activePlan: Plan = {
+      ...makePlan({ ...TEST_ASSIGNMENTS, P111: "T03" }, 2, 4),
+      status: "ACTIVE",
+    };
+    const candidate = makeCandidate();
+    const initial: EventResponse = {
+      meta: { event_version: 4, active_plan_version: 2, latest_plan_version: 3 },
+      event: late.event,
+      active_plan: activePlan,
+      candidate_plan: candidate,
+      late_party: { ...TEST_LATE_PARTY, tags: [...TEST_LATE_PARTY.tags] },
+    };
+    api.getEvent.mockResolvedValue(initial);
+    api.discardPlan.mockResolvedValue({
+      plan: { ...candidate, status: "DISCARDED" },
+      diff: CANDIDATE_DIFF,
+      event: late.event,
+    });
+    const user = userEvent.setup();
+
+    render(<App />);
+    const review = await screen.findByTestId("candidate-review");
+    expect(screen.getByTestId("add-late-rsvp")).toBeDisabled();
+    await user.click(within(review).getByTestId("discard-candidate"));
+
+    await waitFor(() =>
+      expect(api.discardPlan).toHaveBeenCalledWith(3, 4, expect.anything()),
+    );
+    await screen.findByText(
+      "Candidate plan v3 discarded. Your active plan is unchanged.",
+    );
+    expect(api.deleteParty).not.toHaveBeenCalled();
+    expect(api.getEvent).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("add-late-rsvp")).toBeDisabled();
+  });
+
   it("refreshes and marks a candidate outdated after a stale 409 accept", async () => {
     const candidateResponse = makeCandidateResponse();
     const refreshed: EventResponse = {
@@ -442,7 +792,9 @@ describe("Phase 5 editable rules", () => {
     await screen.findByTestId("floorplan-svg");
 
     await user.click(screen.getByTestId("add-rule"));
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Add a rule");
+    const modal = screen.getByRole("dialog");
+    expect(modal).toHaveAccessibleName("Add a rule");
+    expect(modal.closest(".modal-backdrop")?.parentElement).toBe(document.body);
     await user.type(screen.getByTestId("constraint-label"), "Keep the elders apart");
     await user.click(screen.getByTestId("constraint-party-P01"));
     await user.click(screen.getByTestId("constraint-party-P02"));
@@ -467,3 +819,71 @@ describe("Phase 5 editable rules", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
+
+
+describe("late RSVP cleanup targeting", () => {
+  it("only targets the canonical late-arrival party when unassigned in the active plan", () => {
+    const baseline = makeEventResponse();
+    expect(latePartyEligibleForCleanup(baseline)).toBeNull();
+
+    const late = makeLateResponse();
+    expect(latePartyEligibleForCleanup(late)?.id).toBe("P111");
+
+    const withRegularAddition: EventResponse = {
+      ...late,
+      event: {
+        ...late.event,
+        parties: [
+          ...late.event.parties,
+          { ...TEST_LATE_PARTY, id: "P999", name: "CSV Family" },
+        ],
+      },
+    };
+    expect(latePartyEligibleForCleanup(withRegularAddition)?.id).toBe("P111");
+
+    const regularOnly: EventResponse = {
+      ...late,
+      event: {
+        ...late.event,
+        parties: [
+          ...TEST_PARTIES,
+          { ...TEST_LATE_PARTY, id: "P999", name: "CSV Family" },
+        ],
+      },
+    };
+    expect(latePartyEligibleForCleanup(regularOnly)).toBeNull();
+
+    const assigned: EventResponse = {
+      ...late,
+      active_plan: {
+        ...late.active_plan!,
+        assignments: { ...late.active_plan!.assignments, P111: "T03" },
+      },
+    };
+    expect(latePartyEligibleForCleanup(assigned)).toBeNull();
+  });
+});
+
+function makeBlankResponse(): EventResponse {
+  return {
+    meta: { event_version: 4, active_plan_version: null, latest_plan_version: 0 },
+    event: makeEventSnapshot({ event_version: 4, parties: [], constraints: [] }),
+    active_plan: null,
+    candidate_plan: null,
+    late_party: { ...TEST_LATE_PARTY, tags: [...TEST_LATE_PARTY.tags] },
+  };
+}
+
+function makeFamilyParty(id: string, name: string, size: number): EventSnapshot["parties"][number] {
+  return {
+    id,
+    name,
+    size,
+    wheelchair_count: 0,
+    comfort_priority: 3,
+    draught_sensitive: false,
+    side: "bride",
+    tags: ["family"],
+    is_late_arrival: false,
+  };
+}

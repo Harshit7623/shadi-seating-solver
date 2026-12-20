@@ -9,7 +9,7 @@ import { FloorplanSvg } from "@/venue/FloorplanSvg";
 const DIFF: PlanDiff = {
   has_previous: true,
   added_parties: [
-    { party_id: "P111", name: "Mishra Late Family", size: 6, table_id: "T03" },
+    { party_id: "P111", name: "Gupta Late Family", size: 6, table_id: "T03" },
   ],
   moved_parties: [
     { party_id: "P02", name: "Meera's Family", size: 3, from_table: "T02", to_table: "T03" },

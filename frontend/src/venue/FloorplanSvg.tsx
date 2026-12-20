@@ -22,6 +22,13 @@ const ZONE_STROKE: Record<VenueTable["zone"], string> = {
   Draught: "#7fa8c4",
 };
 
+const VISUAL_HEATER_POSITIONS: Record<string, { x: number; y: number }> = {
+  H01: { x: 360, y: 54 },
+  H02: { x: 840, y: 54 },
+};
+
+const FLOORPLAN_VIEWBOX = { x: 20, y: 6, width: 1160, height: 830 };
+
 function radiusFor(table: VenueTable): number {
   return table.capacity >= 12 ? 41 : 37;
 }
@@ -48,7 +55,8 @@ export function FloorplanSvg({
     <div className="floorplan-shell">
       <svg
         className="floorplan-svg"
-        viewBox={`0 0 ${model.hallWidth} ${model.hallHeight}`}
+        viewBox={`${FLOORPLAN_VIEWBOX.x} ${FLOORPLAN_VIEWBOX.y} ${FLOORPLAN_VIEWBOX.width} ${FLOORPLAN_VIEWBOX.height}`}
+        preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label={`${model.title} floorplan with ${model.tables.length} tables`}
         data-testid="floorplan-svg"
@@ -145,26 +153,31 @@ export function FloorplanSvg({
           </g>
         ) : null}
 
-        {model.heaters.map((heater) => (
-          <g key={heater.id} aria-label={heater.label}>
-            <circle
-              cx={heater.displaySourceX}
-              cy={heater.sourceY}
-              r={Math.min(130, 72 + heater.power * 0.35)}
-              fill="url(#heater-glow)"
-            />
-            <circle cx={heater.displaySourceX} cy={heater.sourceY} r="17" className="fp-heater" />
-            <circle cx={heater.displaySourceX} cy={heater.sourceY} r="7" className="fp-heater-core" />
-            <text
-              x={heater.displaySourceX}
-              y={heater.sourceY - 25}
-              textAnchor="middle"
-              className="fp-heater-label"
-            >
-              {heater.label.replace(/^Heater\s+/i, "")} heater
-            </text>
-          </g>
-        ))}
+        {model.heaters.map((heater) => {
+          const visual = VISUAL_HEATER_POSITIONS[heater.id];
+          const heaterX = visual?.x ?? heater.displaySourceX;
+          const heaterY = visual?.y ?? heater.sourceY;
+          return (
+            <g key={heater.id} aria-label={heater.label}>
+              <circle
+                cx={heaterX}
+                cy={heaterY}
+                r={Math.min(130, 72 + heater.power * 0.35)}
+                fill="url(#heater-glow)"
+              />
+              <circle cx={heaterX} cy={heaterY} r="17" className="fp-heater" />
+              <circle cx={heaterX} cy={heaterY} r="7" className="fp-heater-core" />
+              <text
+                x={heaterX}
+                y={heaterY - 25}
+                textAnchor="middle"
+                className="fp-heater-label"
+              >
+                {heater.label.replace(/^Heater\s+/i, "")} heater
+              </text>
+            </g>
+          );
+        })}
 
         {movedParties.length > 0 ? (
           <g className="fp-diff-arcs" aria-label="Candidate plan existing guest moves">

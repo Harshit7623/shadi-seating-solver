@@ -2,28 +2,38 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
+  ChevronLeft,
   Flower2,
-  LoaderCircle,
   RotateCcw,
   TriangleAlert,
   X,
 } from "lucide-react";
 import { seatingApi } from "@/api/client";
+import { AddFamilyModal } from "@/components/AddFamilyModal";
 import { CandidateReview } from "@/components/CandidateReview";
+import { ImportCsvModal } from "@/components/ImportCsvModal";
 import { Modal } from "@/components/Modal";
 import { Sidebar } from "@/components/Sidebar";
 import { Topbar } from "@/components/Topbar";
 import { VenuePanel } from "@/components/VenuePanel";
-import { useEventFlow } from "@/hooks/useEventFlow";
+import { useEventFlow, type SolveOptions } from "@/hooks/useEventFlow";
+import type {
+  ImportPartiesRequest,
+  PartyInput,
+  ResetMode,
+} from "@/types/contracts";
 import { projectVenue } from "@/venue/adapter";
 import { buildPlanCsv, downloadCsv } from "@/venue/csv";
+import { downloadPartyCsvTemplate } from "@/venue/partyCsv";
 
 export default function App() {
   const flow = useEventFlow(seatingApi);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
   const [activeRuleId, setActiveRuleId] = useState<string | null>(null);
-  const [showReset, setShowReset] = useState(false);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [showAddFamily, setShowAddFamily] = useState(false);
+  const [showImportCsv, setShowImportCsv] = useState(false);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
   const [chaosCap, setChaosCap] = useState<number | null>(20);
   const [focusRequest, setFocusRequest] = useState<{ ids: string[]; nonce: number } | null>(null);
@@ -43,10 +53,17 @@ export default function App() {
     () => (snapshot ? projectVenue(snapshot.event, validCandidate ?? activePlan) : null),
     [snapshot, validCandidate, activePlan],
   );
+  const hasParties = (snapshot?.event.parties.length ?? 0) > 0;
   const lateAdded =
     snapshot?.event.parties.some((party) => party.id === snapshot.late_party.id) ?? false;
   const addedLateParty =
     snapshot?.event.parties.find((party) => party.id === snapshot.late_party.id) ?? null;
+  const showCandidateReview =
+    hasParties &&
+    (flow.staleCandidate !== null ||
+      flow.reviewFailure !== null ||
+      validCandidate !== null ||
+      (flow.isSolving && lateAdded && snapshot?.candidate_plan === null));
 
   useEffect(() => {
     if (!displayModel) return;
@@ -55,6 +72,10 @@ export default function App() {
       return displayModel.tables[0]?.id ?? null;
     });
   }, [displayModel]);
+
+  useEffect(() => {
+    if (showCandidateReview) setInspectorCollapsed(false);
+  }, [showCandidateReview]);
 
   useEffect(() => {
     if (!flow.notice) return;
@@ -70,6 +91,16 @@ export default function App() {
 
   const eventVersion = snapshot?.event.event_version ?? null;
   const activePlanVersion = snapshot?.meta.active_plan_version ?? null;
+
+  const selectTable = useCallback((id: string) => {
+    setSelectedTableId(id);
+    setInspectorCollapsed(false);
+  }, []);
+
+  const changeRule = useCallback((id: string | null) => {
+    setActiveRuleId(id);
+    if (id) setInspectorCollapsed(false);
+  }, []);
 
   const focusTables = useCallback((ids: string[]) => {
     const unique = [...new Set(ids.filter(Boolean))];
@@ -90,28 +121,87 @@ export default function App() {
     );
   }, [activeModel, activePlan]);
 
-  const confirmReset = async () => {
-    setShowReset(false);
-    setChaosCap(20);
-    await flow.resetEvent();
+  useEffect(() => {
+    if (!activeRuleId) return;
+    if (!snapshot?.event.constraints.some((rule) => rule.id === activeRuleId)) {
+      setActiveRuleId(null);
+    }
+  }, [snapshot, activeRuleId]);
+
+  const isMutatingParties =
+    flow.isAddingParty || flow.isImportingParties || flow.isDeletingParty;
+
+  const handleReset = useCallback(
+    async (mode: ResetMode) => {
+      setChaosCap(20);
+      setActiveRuleId(null);
+      setFocusRequest(null);
+      setInspectorCollapsed(false);
+      setLocalNotice(null);
+      setShowAddFamily(false);
+      setShowImportCsv(false);
+      await flow.resetEvent(mode);
+    },
+    [flow],
+  );
+
+  const openAddFamily = () => {
+    if (isMutatingParties) return;
+    setShowImportCsv(false);
+    setShowAddFamily(true);
   };
 
+  const openImportCsv = () => {
+    if (isMutatingParties) return;
+    setShowAddFamily(false);
+    setShowImportCsv(true);
+  };
+
+  const handleAddParty = async (input: PartyInput): Promise<boolean> => {
+    const saved = await flow.addParty(input);
+    if (saved) setLocalNotice(null);
+    return saved;
+  };
+
+  const handleImportParties = async (request: ImportPartiesRequest): Promise<boolean> => {
+    const saved = await flow.importParties(request);
+    if (saved) {
+      setActiveRuleId(null);
+      setLocalNotice(null);
+    }
+    return saved;
+  };
+
+  const handleDeleteParty = async (partyId: string): Promise<boolean> => {
+    const saved = await flow.deleteParty(partyId);
+    if (saved) setLocalNotice(null);
+    return saved;
+  };
+
+  const generatePlan = useCallback(
+    (options?: SolveOptions) => {
+      if (!hasParties || isMutatingParties) return;
+      void flow.generatePlan(options);
+    },
+    [flow, hasParties, isMutatingParties],
+  );
+
   const handleAddLateRsvp = () => {
-    if (lateAdded) return;
+    if (lateAdded || !hasParties || isMutatingParties) return;
     void flow.addLateRsvpAndSolve({ chaosCap });
   };
 
   const handleSelectCap = (cap: number | null) => {
     if (cap === chaosCap) return;
     setChaosCap(cap);
-    if (validCandidate) {
-      void flow.generatePlan({ chaosCap: cap });
+    if (validCandidate && hasParties) {
+      generatePlan({ chaosCap: cap });
     }
   };
 
   const handleSolveCap = (cap: number | null) => {
     setChaosCap(cap);
-    void flow.generatePlan({ chaosCap: cap });
+    generatePlan({ chaosCap: cap });
   };
 
   if (flow.isLoading && !snapshot) {
@@ -168,11 +258,6 @@ export default function App() {
   }
 
   const displayNotice = localNotice ?? flow.notice;
-  const showCandidateReview =
-    flow.staleCandidate !== null ||
-    flow.reviewFailure !== null ||
-    validCandidate !== null ||
-    (flow.isSolving && lateAdded && snapshot.candidate_plan === null);
 
   return (
     <div className="app-shell">
@@ -185,33 +270,45 @@ export default function App() {
         isSolving={flow.isSolving}
         isResetting={flow.isResetting}
         isAddingLateRsvp={flow.isAddingLateRsvp}
-        canExport={activePlan !== null && !flow.isSolving && !flow.isAddingLateRsvp}
+        canExport={
+          activePlan !== null &&
+          hasParties &&
+          activeModel.seatedGuests > 0 &&
+          !flow.isSolving &&
+          !flow.isAddingLateRsvp
+        }
         onExport={exportPlan}
-        onReset={() => setShowReset(true)}
+        onReset={(mode) => void handleReset(mode)}
         onHelp={() => setShowHelp(true)}
         chaosCap={chaosCap}
         lateName={snapshot.late_party.name}
         lateSize={snapshot.late_party.size}
         lateAdded={lateAdded}
         onAddLateRsvp={handleAddLateRsvp}
-        onChangeChaosCap={setChaosCap}
+        onChangeChaosCap={handleSelectCap}
       />
 
       <div
-        className={`workspace${showCandidateReview ? " has-candidate" : ""}`}
+        className={`workspace${showCandidateReview ? " has-candidate" : ""}${inspectorCollapsed ? " inspector-collapsed" : ""}`}
         data-testid="workspace"
       >
         <Sidebar
           model={displayModel}
           constraints={snapshot.event.constraints}
           activeRuleId={activeRuleId}
-          onChangeRule={setActiveRuleId}
+          onChangeRule={changeRule}
           selectedTableId={selectedTableId}
-          onSelectTable={(id) => setSelectedTableId(id)}
+          onSelectTable={selectTable}
           onFocusTables={focusTables}
           staleCandidate={flow.staleCandidate}
           isUpdatingConstraints={flow.isUpdatingConstraints}
+          serverError={flow.error}
           onUpdateConstraints={flow.updateConstraints}
+          onAddFamily={openAddFamily}
+          onImportCsv={openImportCsv}
+          onDownloadTemplate={downloadPartyCsvTemplate}
+          isMutatingParties={isMutatingParties}
+          onDeleteParty={handleDeleteParty}
         />
         <VenuePanel
           model={displayModel}
@@ -219,14 +316,21 @@ export default function App() {
           candidatePlan={validCandidate}
           planDiff={validCandidate ? flow.candidateDiff : null}
           selectedTableId={selectedTableId}
-          onSelectTable={(id) => setSelectedTableId(id)}
+          onSelectTable={selectTable}
           activeRuleId={activeRuleId}
+          showInspector={!inspectorCollapsed && !showCandidateReview}
+          onCollapseInspector={() => setInspectorCollapsed(true)}
           isSolving={flow.isSolving}
           job={flow.job}
           focusRequest={focusRequest}
-          onGenerate={() => void flow.generatePlan({ chaosCap: null })}
+          onGenerate={() => generatePlan({ chaosCap: null })}
+          onAddFamily={openAddFamily}
+          onLoadSample={() => void handleReset("sample")}
+          onImportCsv={openImportCsv}
+          onDownloadTemplate={downloadPartyCsvTemplate}
+          isMutatingParties={isMutatingParties}
         />
-        {showCandidateReview ? (
+        {showCandidateReview && !inspectorCollapsed ? (
           <CandidateReview
             activePlan={activePlan}
             event={snapshot.event}
@@ -244,71 +348,72 @@ export default function App() {
             onDiscard={(plan) => void flow.discardCandidate(plan)}
             onDismissStale={flow.dismissStaleCandidate}
             onFocusTables={focusTables}
+            onCollapseInspector={() => setInspectorCollapsed(true)}
           />
+        ) : null}
+        {inspectorCollapsed ? (
+          <button
+            type="button"
+            className="inspector-rail-toggle glass-panel"
+            aria-label="Expand Inspector"
+            aria-expanded="false"
+            onClick={() => setInspectorCollapsed(false)}
+            data-testid="expand-inspector"
+          >
+            <ChevronLeft size={13} />
+            <span>Inspector</span>
+          </button>
         ) : null}
       </div>
 
-      {flow.error ? (
-        <div className="error-banner" role="alert" data-testid="flow-error">
-          <TriangleAlert size={17} />
-          <div>
-            <b>We need your attention.</b>
-            <span>{flow.error}</span>
+      <div className="flow-banner-layer">
+        {flow.error ? (
+          <div className="error-banner" role="alert" data-testid="flow-error">
+            <TriangleAlert size={17} />
+            <div>
+              <b>We need your attention.</b>
+              <span>{flow.error}</span>
+            </div>
+            <button type="button" aria-label="Dismiss error" onClick={flow.clearError}>
+              <X size={14} />
+            </button>
           </div>
-          <button type="button" aria-label="Dismiss error" onClick={flow.clearError}>
-            <X size={14} />
-          </button>
-        </div>
-      ) : null}
+        ) : null}
 
-      {displayNotice ? (
-        <div className="notice" role="status" data-testid="flow-notice">
-          <Check size={16} />
-          <span>{displayNotice}</span>
-          <button
-            type="button"
-            aria-label="Dismiss notification"
-            onClick={() => {
-              if (localNotice) setLocalNotice(null);
-              if (flow.notice) flow.clearNotice();
-            }}
-          >
-            <X size={13} />
-          </button>
-        </div>
-      ) : null}
+        {displayNotice ? (
+          <div className="notice" role="status" data-testid="flow-notice">
+            <Check size={16} />
+            <span>{displayNotice}</span>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => {
+                if (localNotice) setLocalNotice(null);
+                if (flow.notice) flow.clearNotice();
+              }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ) : null}
+      </div>
 
-      <Modal
-        open={showReset}
-        title="Start the event afresh?"
-        description="This clears the active plan and restores the original 390-guest guest list and 40 tables."
-        onClose={() => setShowReset(false)}
-      >
-        <div className="modal-actions">
-          <button
-            type="button"
-            className="button secondary"
-            onClick={() => setShowReset(false)}
-            disabled={flow.isResetting}
-          >
-            Keep current plan
-          </button>
-          <button
-            type="button"
-            className="button primary"
-            onClick={() => void confirmReset()}
-            disabled={flow.isResetting}
-            data-testid="confirm-reset"
-          >
-            {flow.isResetting ? (
-              <LoaderCircle size={14} className="spin" />
-            ) : (
-              <RotateCcw size={14} />
-            )}
-            {flow.isResetting ? "Resetting…" : "Reset event"}
-          </button>
-        </div>
-      </Modal>
+      <AddFamilyModal
+        open={showAddFamily}
+        isSaving={flow.isAddingParty}
+        serverError={flow.error}
+        onClose={() => setShowAddFamily(false)}
+        onSubmit={handleAddParty}
+      />
+
+      <ImportCsvModal
+        open={showImportCsv}
+        isImporting={flow.isImportingParties}
+        serverError={flow.error}
+        onClose={() => setShowImportCsv(false)}
+        onImport={handleImportParties}
+        onDownloadTemplate={downloadPartyCsvTemplate}
+      />
 
       <Modal
         open={showHelp}
@@ -336,7 +441,13 @@ export default function App() {
             saves the plan before it appears here. Export the active plan as CSV at any time.
           </p>
           <p>
-            <b>Reset:</b> clears the active plan and starts again from the original guest list.
+            <b>Families:</b> add a household, import a CSV to replace or append the roster, or
+            remove a family from the Guest List tab. Removing a family also clears rules that
+            mention it.
+          </p>
+          <p>
+            <b>Reset:</b> choose a blank wedding (0 guests) or reload the 390-guest sample
+            unseated. Both clear the active plan and any pending candidate.
           </p>
         </div>
       </Modal>

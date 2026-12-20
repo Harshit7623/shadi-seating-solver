@@ -3,9 +3,13 @@ import { ApiClientError, type SeatingApi } from "@/api/client";
 import type {
   Constraint,
   EventResponse,
+  ImportPartiesRequest,
   JobStatus,
+  PartyInput,
+  Party,
   Plan,
   PlanDiff,
+  ResetMode,
   SolveJob,
 } from "@/types/contracts";
 
@@ -42,6 +46,9 @@ export interface EventFlowState {
   isUpdatingConstraints: boolean;
   isAddingLateRsvp: boolean;
   isApplyingCandidate: boolean;
+  isAddingParty: boolean;
+  isImportingParties: boolean;
+  isDeletingParty: boolean;
   job: SolveJob | null;
   error: string | null;
   notice: string | null;
@@ -53,15 +60,18 @@ export interface EventFlowState {
 export interface EventFlowActions {
   refreshEvent: () => Promise<void>;
   generatePlan: (options?: SolveOptions) => Promise<void>;
-  resetEvent: () => Promise<void>;
+  resetEvent: (mode?: ResetMode) => Promise<void>;
   applySnapshot: (next: EventResponse) => void;
   clearNotice: () => void;
   clearError: () => void;
   cancelSolve: () => void;
   updateConstraints: (constraints: Constraint[]) => Promise<boolean>;
+  addParty: (input: PartyInput) => Promise<boolean>;
+  importParties: (request: ImportPartiesRequest) => Promise<boolean>;
+  deleteParty: (partyId: string) => Promise<boolean>;
   addLateRsvpAndSolve: (options?: SolveOptions) => Promise<void>;
   acceptCandidate: (plan: Plan) => Promise<void>;
-  discardCandidate: (plan: Plan) => Promise<void>;
+  discardCandidate: (plan: Plan | null) => Promise<void>;
   dismissStaleCandidate: () => void;
 }
 
@@ -126,6 +136,17 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+export function latePartyEligibleForCleanup(snapshot: EventResponse): Party | null {
+  const party = snapshot.event.parties.find(
+    (candidate) =>
+      candidate.id === snapshot.late_party.id && candidate.is_late_arrival,
+  );
+  if (!party) return null;
+  const assignments = snapshot.active_plan?.assignments ?? {};
+  if (Object.prototype.hasOwnProperty.call(assignments, party.id)) return null;
+  return party;
+}
+
 async function loadCurrentCandidateDiff(
   api: SeatingApi,
   snapshot: EventResponse,
@@ -138,7 +159,7 @@ async function loadCurrentCandidateDiff(
     if (current.candidate_plan?.plan_version === snapshot.candidate_plan.plan_version) {
       return current.candidate_diff;
     }
-    return current.candidate_diff;
+    return null;
   } catch (error) {
     if (isAbortError(error)) throw error;
     return null;
@@ -153,6 +174,9 @@ export function useEventFlow(api: SeatingApi): EventFlowState & EventFlowActions
   const [isUpdatingConstraints, setIsUpdatingConstraints] = useState(false);
   const [isAddingLateRsvp, setIsAddingLateRsvp] = useState(false);
   const [isApplyingCandidate, setIsApplyingCandidate] = useState(false);
+  const [isAddingParty, setIsAddingParty] = useState(false);
+  const [isImportingParties, setIsImportingParties] = useState(false);
+  const [isDeletingParty, setIsDeletingParty] = useState(false);
   const [job, setJob] = useState<SolveJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -440,6 +464,165 @@ export function useEventFlow(api: SeatingApi): EventFlowState & EventFlowActions
     }
   }, []);
 
+  const runEventMutation = useCallback(
+    async (
+      operation: (signal: AbortSignal) => Promise<EventResponse>,
+      config: {
+        staleReason: string;
+        notice: (next: EventResponse, previous: EventResponse | null) => string;
+      },
+    ): Promise<boolean> => {
+      if (busyRef.current || resettingRef.current || mutationRef.current) return false;
+      mutationAbortRef.current?.abort();
+      const controller = new AbortController();
+      mutationAbortRef.current = controller;
+      mutationRef.current = true;
+      setError(null);
+      setNotice(null);
+
+      try {
+        const previous = snapshotRef.current;
+        const next = await operation(controller.signal);
+        if (controller.signal.aborted || !mountedRef.current) return false;
+        const hadCandidate = previous?.candidate_plan ?? null;
+        const candidateStillPresent =
+          next.candidate_plan !== null &&
+          hadCandidate !== null &&
+          next.candidate_plan.plan_version === hadCandidate.plan_version;
+        if (hadCandidate && !candidateStillPresent) {
+          setStaleCandidate({
+            planVersion: hadCandidate.plan_version,
+            eventVersion: hadCandidate.event_version,
+            reason: config.staleReason,
+          });
+        }
+        setSnapshot(next);
+        snapshotRef.current = next;
+        if (!candidateStillPresent) setCandidateDiff(null);
+        setReviewFailure(null);
+        setNotice(config.notice(next, previous));
+        return true;
+      } catch (caught) {
+        if (isAbortError(caught) || controller.signal.aborted || !mountedRef.current) {
+          return false;
+        }
+        setError(describeError(caught));
+        return false;
+      } finally {
+        if (mutationAbortRef.current === controller) {
+          mutationAbortRef.current = null;
+          mutationRef.current = false;
+          if (mountedRef.current) {
+            setIsAddingParty(false);
+            setIsImportingParties(false);
+            setIsDeletingParty(false);
+          }
+        }
+      }
+    },
+    [],
+  );
+
+  const addParty = useCallback(
+    async (input: PartyInput): Promise<boolean> => {
+      if (busyRef.current || resettingRef.current || mutationRef.current) return false;
+      setIsAddingParty(true);
+      return runEventMutation(
+        (signal) => apiRef.current.addParty(input, signal),
+        {
+          staleReason: "a family was added",
+          notice: (next, previous) => {
+            const previousIds = new Set(previous?.event.parties.map((party) => party.id) ?? []);
+            const added = [...next.event.parties]
+              .reverse()
+              .find((party) => !previousIds.has(party.id));
+            return added
+              ? `Added ${added.name} (${added.size} guests) to the guest list.`
+              : "Family added to the guest list.";
+          },
+        },
+      );
+    },
+    [runEventMutation],
+  );
+
+  const importParties = useCallback(
+    async (request: ImportPartiesRequest): Promise<boolean> => {
+      if (busyRef.current || resettingRef.current || mutationRef.current) return false;
+      setIsImportingParties(true);
+      return runEventMutation(
+        (signal) => apiRef.current.importParties(request, signal),
+        {
+          staleReason: "the guest list was replaced",
+          notice: (next) => {
+            const guestCount = next.event.parties.reduce(
+              (total, party) => total + party.size,
+              0,
+            );
+            if (request.mode === "replace") {
+              return `Replaced the guest list with ${request.parties.length} ${
+                request.parties.length === 1 ? "family" : "families"
+              } (${guestCount} guests). Generate a fresh plan when ready.`;
+            }
+            return `Imported ${request.parties.length} ${
+              request.parties.length === 1 ? "family" : "families"
+            } (${request.parties.reduce((total, party) => total + party.size, 0)} guests).`;
+          },
+        },
+      );
+    },
+    [runEventMutation],
+  );
+
+  const deleteParty = useCallback(
+    async (partyId: string): Promise<boolean> => {
+      if (busyRef.current || resettingRef.current || mutationRef.current) return false;
+      setIsDeletingParty(true);
+      const name = snapshotRef.current?.event.parties.find((party) => party.id === partyId)?.name;
+      return runEventMutation(
+        (signal) => apiRef.current.deleteParty(partyId, signal),
+        {
+          staleReason: "a family was removed",
+          notice: () => (name ? `Removed ${name} from the guest list.` : "Family removed from the guest list."),
+        },
+      );
+    },
+    [runEventMutation],
+  );
+
+  const removeUnassignedLateParty = useCallback(
+    async (source: EventResponse, signal: AbortSignal) => {
+      const party = latePartyEligibleForCleanup(source);
+      if (!party) return { response: null, removedName: null, warning: null };
+
+      let deleted: EventResponse | null = null;
+      let warning: string | null = null;
+      try {
+        deleted = await apiRef.current.deleteParty(party.id, signal);
+      } catch (caught) {
+        if (isAbortError(caught) || signal.aborted) throw caught;
+        if (!(caught instanceof ApiClientError && caught.status === 404)) {
+          warning = describeError(caught);
+        }
+      }
+
+      let refreshed: EventResponse | null = null;
+      try {
+        refreshed = await apiRef.current.getEvent(signal);
+      } catch (caught) {
+        if (isAbortError(caught) || signal.aborted) throw caught;
+        if (!warning) warning = describeError(caught);
+      }
+
+      return {
+        response: refreshed ?? deleted,
+        removedName: deleted ? party.name : null,
+        warning,
+      };
+    },
+    [],
+  );
+
   const applyCandidate = useCallback(
     async (plan: Plan, action: "accept" | "discard") => {
       if (busyRef.current || resettingRef.current || mutationRef.current) return;
@@ -494,23 +677,40 @@ export function useEventFlow(api: SeatingApi): EventFlowState & EventFlowActions
             `Plan v${result.plan.plan_version} is now active. ${result.plan.metrics.seated_guest_count} guests are seated.`,
           );
         } else {
-          const nextEvent = result.event ?? previous.event;
+          const cleanup = await removeUnassignedLateParty(previous, controller.signal);
+          if (controller.signal.aborted || !mountedRef.current) return;
+          const refreshed = cleanup.response;
+          const nextEvent = refreshed?.event ?? result.event ?? previous.event;
           const next: EventResponse = {
             ...previous,
-            meta: {
-              ...previous.meta,
-              event_version: nextEvent.event_version,
-            },
+            meta: refreshed
+              ? {
+                  ...previous.meta,
+                  event_version: refreshed.meta.event_version,
+                  active_plan_version: refreshed.meta.active_plan_version,
+                  latest_plan_version: refreshed.meta.latest_plan_version,
+                }
+              : {
+                  ...previous.meta,
+                  event_version: nextEvent.event_version,
+                },
             event: nextEvent,
+            active_plan: refreshed?.active_plan ?? previous.active_plan,
             candidate_plan: null,
           };
           setSnapshot(next);
           snapshotRef.current = next;
           setCandidateDiff(null);
+          setStaleCandidate(null);
           setReviewFailure(null);
           setNotice(
-            `Candidate plan v${result.plan.plan_version} discarded. Your active plan is unchanged.`,
+            cleanup.removedName
+              ? `Candidate plan v${result.plan.plan_version} discarded. Removed ${cleanup.removedName} from the guest list. Your active plan is unchanged.`
+              : `Candidate plan v${result.plan.plan_version} discarded. Your active plan is unchanged.`,
           );
+          if (cleanup.warning) {
+            setError(`The candidate was discarded, but the late RSVP cleanup needs attention: ${cleanup.warning}`);
+          }
         }
       } catch (caught) {
         if (isAbortError(caught) || controller.signal.aborted || !mountedRef.current) return;
@@ -566,21 +766,75 @@ export function useEventFlow(api: SeatingApi): EventFlowState & EventFlowActions
         }
       }
     },
-    [],
+    [removeUnassignedLateParty],
   );
 
   const acceptCandidate = useCallback(
     (plan: Plan) => applyCandidate(plan, "accept"),
     [applyCandidate],
   );
+  const cancelCandidateReview = useCallback(async () => {
+    if (busyRef.current || resettingRef.current || mutationRef.current) return;
+    const previous = snapshotRef.current;
+    if (!previous) return;
+    mutationAbortRef.current?.abort();
+    const controller = new AbortController();
+    mutationAbortRef.current = controller;
+    mutationRef.current = true;
+    setIsApplyingCandidate(true);
+    setError(null);
+    setNotice(null);
+
+    try {
+      const cleanup = await removeUnassignedLateParty(previous, controller.signal);
+      if (controller.signal.aborted || !mountedRef.current) return;
+      if (cleanup.response) {
+        setSnapshot(cleanup.response);
+        snapshotRef.current = cleanup.response;
+      }
+      setCandidateDiff(null);
+      setStaleCandidate(null);
+      setReviewFailure(null);
+      setNotice(
+        cleanup.removedName
+          ? `Review cancelled. Removed ${cleanup.removedName} from the guest list. Your active plan is unchanged.`
+          : "Review cancelled. Your active plan is unchanged.",
+      );
+      if (cleanup.warning) {
+        setError(`The review was cancelled, but the late RSVP cleanup needs attention: ${cleanup.warning}`);
+      }
+    } catch (caught) {
+      if (isAbortError(caught) || controller.signal.aborted || !mountedRef.current) return;
+      setError(describeError(caught));
+    } finally {
+      if (mutationAbortRef.current === controller) {
+        mutationAbortRef.current = null;
+        mutationRef.current = false;
+        if (mountedRef.current) setIsApplyingCandidate(false);
+      }
+    }
+  }, [removeUnassignedLateParty]);
+
   const discardCandidate = useCallback(
-    (plan: Plan) => applyCandidate(plan, "discard"),
-    [applyCandidate],
+    (plan: Plan | null) => {
+      if (plan) return applyCandidate(plan, "discard");
+      return cancelCandidateReview();
+    },
+    [applyCandidate, cancelCandidateReview],
   );
 
-  const resetEvent = useCallback(async () => {
+  const resetEvent = useCallback(async (mode: ResetMode = "sample") => {
     if (resettingRef.current) return;
     cancelSolve();
+    mutationAbortRef.current?.abort();
+    mutationAbortRef.current = null;
+    mutationRef.current = false;
+    setIsUpdatingConstraints(false);
+    setIsApplyingCandidate(false);
+    setIsAddingLateRsvp(false);
+    setIsAddingParty(false);
+    setIsImportingParties(false);
+    setIsDeletingParty(false);
     resetAbortRef.current?.abort();
     const controller = new AbortController();
     resetAbortRef.current = controller;
@@ -594,11 +848,15 @@ export function useEventFlow(api: SeatingApi): EventFlowState & EventFlowActions
     setReviewFailure(null);
 
     try {
-      const next = await apiRef.current.resetEvent(controller.signal);
+      const next = await apiRef.current.resetEvent(mode, controller.signal);
       if (controller.signal.aborted || !mountedRef.current) return;
       setSnapshot(next);
       snapshotRef.current = next;
-      setNotice("The event was reset to the initial guest list. Generate a new verified plan when ready.");
+      setNotice(
+        mode === "blank"
+          ? "Started a blank wedding — add families to begin"
+          : "Loaded 390-guest winter wedding sample (unseated)",
+      );
     } catch (caught) {
       if (isAbortError(caught) || controller.signal.aborted || !mountedRef.current) return;
       setError(describeError(caught));
@@ -624,6 +882,9 @@ export function useEventFlow(api: SeatingApi): EventFlowState & EventFlowActions
     isUpdatingConstraints,
     isAddingLateRsvp,
     isApplyingCandidate,
+    isAddingParty,
+    isImportingParties,
+    isDeletingParty,
     job,
     error,
     notice,
@@ -638,6 +899,9 @@ export function useEventFlow(api: SeatingApi): EventFlowState & EventFlowActions
     clearError: () => setError(null),
     cancelSolve,
     updateConstraints,
+    addParty,
+    importParties,
+    deleteParty,
     addLateRsvpAndSolve,
     acceptCandidate,
     discardCandidate,
