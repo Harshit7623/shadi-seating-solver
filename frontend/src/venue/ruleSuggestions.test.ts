@@ -62,4 +62,32 @@ describe("local quick-rule suggestions", () => {
     expect(parseRuleSuggestion("make everyone happy", model).draft).toBeNull();
     expect(parseRuleSuggestion("  ", model)).toMatchObject({ draft: null });
   });
+
+  it("matches short party IDs across both 2-digit and 3-digit padding", () => {
+    const model = testModel();
+    expect(parseRuleSuggestion("P1 and P2 apart", model).draft).toMatchObject({
+      kind: "separate",
+      parties: ["P01", "P02"],
+    });
+    const threeDigitModel = {
+      ...model,
+      parties: model.parties.map((party, index) => ({
+        ...party,
+        id: `P${String(index + 1).padStart(3, "0")}`,
+      })),
+    };
+    expect(parseRuleSuggestion("P1 and P2 apart", threeDigitModel).draft).toMatchObject({
+      kind: "separate",
+      parties: ["P001", "P002"],
+    });
+  });
+
+  it("prioritizes explicit table locks even when text includes 'near'", () => {
+    const model = testModel();
+    expect(parseRuleSuggestion("Lock Meera near Table T02", model).draft).toMatchObject({
+      kind: "lock_table",
+      parties: ["P02"],
+      tableId: "T02",
+    });
+  });
 });

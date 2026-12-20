@@ -8,7 +8,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export function createVenue(container, labelsLayer, onSelect, config) {
-    const HEATER_POSITIONS = (config.heaters ?? []).map((h) => new THREE.Vector3(h.x, 0, h.z));
+    const VISUAL_HEATER_POSITIONS = [
+      new THREE.Vector3(-6.95, 0, -5.4978571429),
+      new THREE.Vector3(6.95, 0, -5.4978571429),
+    ];
+    const HEATER_POSITIONS = (config.heaters ?? []).map(
+      (h, index) => VISUAL_HEATER_POSITIONS[index] ?? new THREE.Vector3(h.x, 0, h.z),
+    );
     const entranceConfig = config.entrances?.[0] ?? { id: 'E01', label: 'Open Lawn Entrance', x: 0, z: 11.2 };
     const ENTRANCE_POS = new THREE.Vector3(entranceConfig.x, 0, entranceConfig.z);
 
@@ -42,29 +48,145 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       lightingMood: 'morning',
     };
 
-    function createRadialTexture(inner, mid, outer) {
+    function createLawnTextures() {
+      const size = 512;
+      const albedoCanvas = document.createElement('canvas');
+      albedoCanvas.width = albedoCanvas.height = size;
+      const actx = albedoCanvas.getContext('2d');
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = bumpCanvas.height = size;
+      const bctx = bumpCanvas.getContext('2d');
+      actx.fillStyle = '#f7f8f4';
+      actx.fillRect(0, 0, size, size);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y += 32) {
+        actx.fillStyle = (y / 32) % 2 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(96,102,96,0.022)';
+        actx.fillRect(0, y, size, 32);
+      }
+      let seed = 1947;
+      const rnd = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < 9200; i++) {
+        const x = rnd() * size;
+        const y = rnd() * size;
+        const len = 2 + rnd() * 5;
+        const lean = (rnd() - 0.5) * 2.4;
+        const light = rnd() > 0.52;
+        actx.strokeStyle = light
+          ? `rgba(255,255,255,${(0.08 + rnd() * 0.14).toFixed(3)})`
+          : `rgba(92,98,92,${(0.055 + rnd() * 0.1).toFixed(3)})`;
+        actx.lineWidth = 0.7 + rnd() * 0.8;
+        actx.beginPath();
+        actx.moveTo(x, y);
+        actx.lineTo(x + lean, y - len);
+        actx.stroke();
+        const shade = Math.floor(108 + rnd() * 54);
+        bctx.strokeStyle = `rgba(${shade},${shade},${shade},${(0.2 + rnd() * 0.28).toFixed(3)})`;
+        bctx.lineWidth = 0.8 + rnd() * 1.2;
+        bctx.beginPath();
+        bctx.moveTo(x, y);
+        bctx.lineTo(x + lean, y - len);
+        bctx.stroke();
+      }
+      for (let i = 0; i < 2400; i++) {
+        const x = rnd() * size;
+        const y = rnd() * size;
+        const shade = Math.floor(96 + rnd() * 108);
+        bctx.fillStyle = `rgba(${shade},${shade},${shade},0.22)`;
+        bctx.fillRect(x, y, 1 + rnd() * 1.6, 1 + rnd() * 1.6);
+      }
+      const map = new THREE.CanvasTexture(albedoCanvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(58, 50);
+      map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(58, 50);
+      bumpMap.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      return { map, bumpMap };
+    }
+
+    function createContactSkirtTexture(edge) {
       const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 256;
+      canvas.width = canvas.height = 64;
       const ctx = canvas.getContext('2d');
-      const gradient = ctx.createRadialGradient(128, 128, 8, 128, 128, 126);
-      gradient.addColorStop(0, inner);
-      gradient.addColorStop(0.55, mid);
-      gradient.addColorStop(1, outer);
+      const gradient =
+        edge === 'top' ? ctx.createLinearGradient(0, 0, 0, 64)
+          : edge === 'bottom' ? ctx.createLinearGradient(0, 64, 0, 0)
+            : edge === 'left' ? ctx.createLinearGradient(0, 0, 64, 0)
+              : ctx.createLinearGradient(64, 0, 0, 0);
+      gradient.addColorStop(0, 'rgba(43,37,32,0.26)');
+      gradient.addColorStop(0.42, 'rgba(43,37,32,0.10)');
+      gradient.addColorStop(1, 'rgba(43,37,32,0)');
       ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillRect(0, 0, 64, 64);
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       return texture;
     }
 
+    function createFlagstoneTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 768;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 256, 768);
+      let seed = 731;
+      const rnd = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      const tones = ['#cdbca4', '#c8b69c', '#d2c2aa', '#c2ae94', '#cfbea5'];
+      const rows = 10;
+      const margin = 16;
+      const gap = 2.4;
+      const rowH = (768 - margin * 2) / rows;
+      for (let row = 0; row < rows; row++) {
+        const top = margin + row * rowH + gap / 2;
+        const height = rowH - gap;
+        const split = 0.4 + rnd() * 0.2;
+        const x0 = margin;
+        const x1 = margin + (256 - margin * 2) * split;
+        const x2 = 256 - margin;
+        const widths = row % 2 === 0
+          ? [[x0, x1 - gap / 2], [x1 + gap / 2, x2]]
+          : [[x0, x1 + gap * 0.8], [x1 + gap * 1.8, x2]];
+        widths.forEach(([left, right]) => {
+          ctx.fillStyle = tones[Math.floor(rnd() * tones.length)];
+          ctx.fillRect(left, top, Math.max(0, right - left), height);
+          ctx.strokeStyle = 'rgba(82,68,52,0.3)';
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(left + 0.8, top + 0.8, Math.max(0, right - left - 1.6), height - 1.6);
+        });
+      }
+      ctx.globalCompositeOperation = 'source-atop';
+      for (let i = 0; i < 1400; i++) {
+        const x = rnd() * 256;
+        const y = rnd() * 768;
+        const light = rnd() > 0.5;
+        ctx.fillStyle = light ? 'rgba(255,250,240,0.08)' : 'rgba(88,72,54,0.07)';
+        ctx.fillRect(x, y, 1 + rnd() * 2.2, 1 + rnd() * 2.2);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+      return texture;
+    }
+
     const scene = new THREE.Scene();
-    const bgMorning = new THREE.Color(0xF4EFE6);
-    const bgDusk = new THREE.Color(0x1E1A17);
+    const bgMorning = new THREE.Color(0xEAE2D6);
+    const bgDusk = new THREE.Color(0x2E2622);
     scene.background = bgMorning.clone();
-    scene.fog = new THREE.Fog(0xF4EFE6, 52, 105);
+    // Fog sits far behind the pavilion and only dissolves the outer lawn horizon.
+    scene.fog = new THREE.Fog(0xEAE2D6, 150, 230);
 
     const camera = new THREE.PerspectiveCamera(36, container.clientWidth / container.clientHeight, 0.1, 160);
-    camera.position.set(18.5, 20.0, 24.5);
+    camera.position.set(17.85, 22.03, 27.06);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -72,7 +194,7 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 0.94;
     container.appendChild(renderer.domElement);
 
     let disposed = false;
@@ -91,7 +213,7 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     const envTex = pmremGenerator.fromScene(roomEnvironment, 0.04).texture;
     roomEnvironment.dispose();
     scene.environment = envTex;
-    scene.environmentIntensity = 0.52;
+    scene.environmentIntensity = 0.40;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.zoomToCursor = true; controls.zoomSpeed = 0.7;
@@ -99,16 +221,18 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     controls.rotateSpeed = 0.65; controls.panSpeed = 0.85;
     controls.dampingFactor = 0.06;
     controls.maxPolarAngle = Math.PI / 2 - 0.10;
-    controls.minPolarAngle = 0.12;
+    controls.minPolarAngle = 0.015;
     controls.minDistance = 11;
-    controls.maxDistance = 54;
+    controls.maxDistance = 120;
     controls.target.set(0, 0.5, 0.6);
 
+    const GLASSHOUSE_TARGET = new THREE.Vector3(0, 0.5, 0.6);
+    const GLASSHOUSE_OFFSET = new THREE.Vector3(17.85, 21.53, 26.46);
     const CAMERA_PRESETS = {
-      glasshouse: { pos: new THREE.Vector3(18.5, 20.0, 24.5), target: new THREE.Vector3(0, 0.5, 0.6) },
-      aisle:      { pos: new THREE.Vector3(0, 6.4, 18.4),     target: new THREE.Vector3(0, 0.8, 2.6) },
-      top:        { pos: new THREE.Vector3(0, 35.0, 4.8),     target: new THREE.Vector3(0, 0, 0.8) },
-      mandap:     { pos: new THREE.Vector3(-8.0, 5.8, 9.5),   target: new THREE.Vector3(0, 1.7, -8.2) },
+      glasshouse: { pos: GLASSHOUSE_TARGET.clone().add(GLASSHOUSE_OFFSET), target: GLASSHOUSE_TARGET.clone() },
+      aisle:      { pos: new THREE.Vector3(2.4, 5.4, 15.6),    target: new THREE.Vector3(0, 1.0, -4.8) },
+      top:        { pos: new THREE.Vector3(0, 78.0, 2.1),     target: new THREE.Vector3(0, 0, 0.5) },
+      mandap:     { pos: new THREE.Vector3(1.8, 2.15, 1.0),    target: new THREE.Vector3(0, 1.0, -10.2) },
     };
     let cameraLerp = null;
     let cameraModified = false;
@@ -166,11 +290,11 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       cameraModified = true;
     }
 
-    // Core Lights (Smoothly interpolated between Winter Morning & Golden Dusk)
-    const hemiLight = new THREE.HemisphereLight(0xFFFBF3, 0xE2D6C6, 1.15);
+    // Core Lights (Smoothly interpolated between Daylight & Golden Dusk)
+    const hemiLight = new THREE.HemisphereLight(0xFFF7EC, 0xD8C9B6, 0.78);
     scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xFFF6E6, 1.48);
+    const sunLight = new THREE.DirectionalLight(0xFFF3DF, 1.32);
     sunLight.position.set(16, 30, 14);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
@@ -185,14 +309,30 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.025;
     scene.add(sunLight);
 
-    const fillLight = new THREE.DirectionalLight(0xEDE3D6, 0.4);
+    const fillLight = new THREE.DirectionalLight(0xE9DCCB, 0.24);
     fillLight.position.set(-18, 14, -12);
     scene.add(fillLight);
 
-    // Warm Mandap Stage Spotlight / PointLight
-    const stageWarmLight = new THREE.PointLight(0xFFBE76, 3.0, 18, 1.5);
-    stageWarmLight.position.set(0, 3.5, -7.8);
+    // Dusk key is warm, shadowless, and fades in only as the daylight sun fades out.
+    const duskKeyLight = new THREE.DirectionalLight(0xFFE2BE, 0);
+    duskKeyLight.position.set(-10, 15, 14);
+    duskKeyLight.castShadow = false;
+    scene.add(duskKeyLight);
+
+    // Golden Mandap canopy hero light; zero shadow cost and warmer only at Dusk.
+    const stageWarmLight = new THREE.PointLight(0xFFB96E, 1.6, 26, 1.5);
+    stageWarmLight.position.set(0, 4.85, -7.3);
+    stageWarmLight.castShadow = false;
     scene.add(stageWarmLight);
+
+    const wallWashLights = [];
+    [-14.1, 14.1].forEach((wx) => {
+      const wash = new THREE.PointLight(0xFF9E4F, 0, 10, 2.0);
+      wash.position.set(wx, 1.65, -10.55);
+      wash.castShadow = false;
+      scene.add(wash);
+      wallWashLights.push(wash);
+    });
 
     // =========================================================================
     // 4. CLASSIC ARCHITECTURAL PAVILION & ROYAL RUNNER AISLE
@@ -200,10 +340,11 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     const pavilionGroup = new THREE.Group();
     scene.add(pavilionGroup);
 
-    const matTravertine = new THREE.MeshStandardMaterial({ color: 0xE6D9C6, roughness: 0.62, metalness: 0.05 });
-    const matMarbleStage = new THREE.MeshStandardMaterial({ color: 0xFAF6EE, roughness: 0.35, metalness: 0.06 });
-    const matPlinthSide = new THREE.MeshStandardMaterial({ color: 0xE5DACB, roughness: 0.78, metalness: 0.03 });
-    const matWallCream = new THREE.MeshStandardMaterial({ color: 0xFBF7F0, roughness: 0.62, metalness: 0.03 });
+    const matTravertine = new THREE.MeshStandardMaterial({ color: 0xCCBBA3, roughness: 0.62, metalness: 0.05 });
+    const matArrivalStep = new THREE.MeshStandardMaterial({ color: 0xCBB9A0, roughness: 0.86, metalness: 0.01 });
+    const matMarbleStage = new THREE.MeshStandardMaterial({ color: 0xF8F2E8, roughness: 0.35, metalness: 0.06 });
+    const matPlinthSide = new THREE.MeshStandardMaterial({ color: 0xD0BDA7, roughness: 0.78, metalness: 0.03 });
+    const matWallCream = new THREE.MeshStandardMaterial({ color: 0xF0E5D6, roughness: 0.62, metalness: 0.03 });
     const matBrass = new THREE.MeshStandardMaterial({ color: 0xC99A4E, roughness: 0.26, metalness: 0.82 });
     const matGlass = new THREE.MeshPhysicalMaterial({
       color: 0xFFFFFF, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.05,
@@ -221,6 +362,59 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     floorTop.receiveShadow = true;
     pavilionGroup.add(floorTop);
 
+    // Winter lawn with a procedural neutral albedo + grayscale bump, tinted by mood.
+    const lawnTextures = createLawnTextures();
+    const lawnMap = lawnTextures.map;
+    const lawnBump = lawnTextures.bumpMap;
+    const matLawn = new THREE.MeshStandardMaterial({
+      color: 0x7B8E69,
+      map: lawnMap,
+      bumpMap: lawnBump,
+      bumpScale: 0.18,
+      roughness: 0.96,
+      metalness: 0.0,
+    });
+    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(420, 360), matLawn);
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.set(0, -0.785, 0.5);
+    lawn.receiveShadow = true;
+    lawn.castShadow = false;
+    pavilionGroup.add(lawn);
+
+    // Three sandstone arrival steps lead from the flagstone path up to the pavilion deck.
+    for (let i = 0; i < 3; i++) {
+      const top = -0.02 - i * 0.18;
+      const bottom = -0.78;
+      const height = top - bottom;
+      const step = new THREE.Mesh(
+        new THREE.BoxGeometry(4.8 + i * 0.32, height, 0.5),
+        matArrivalStep
+      );
+      step.position.set(ENTRANCE_POS.x, bottom + height / 2, 12.55 + i * 0.43);
+      step.castShadow = false;
+      step.receiveShadow = true;
+      pavilionGroup.add(step);
+    }
+
+    // Flat sandstone flagstone path with faint joints, laid into the lawn.
+    const flagstoneTexture = createFlagstoneTexture();
+    flagstoneTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const matFlagstone = new THREE.MeshStandardMaterial({
+      color: 0xFFFFFF,
+      map: flagstoneTexture,
+      transparent: true,
+      alphaTest: 0.06,
+      depthWrite: false,
+      roughness: 0.9,
+      metalness: 0.0,
+    });
+    const flagstonePath = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 8.2), matFlagstone);
+    flagstonePath.rotation.x = -Math.PI / 2;
+    flagstonePath.position.set(ENTRANCE_POS.x, -0.767, 17.65);
+    flagstonePath.castShadow = false;
+    flagstonePath.receiveShadow = true;
+    pavilionGroup.add(flagstonePath);
+
     // Gentle studio contact shadow beneath the floating pavilion slab.
     const baseShadowTex = createRadialTexture(
       'rgba(43,37,32,0.22)',
@@ -232,8 +426,34 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       new THREE.MeshBasicMaterial({ map: baseShadowTex, transparent: true, depthWrite: false })
     );
     baseShadow.rotation.x = -Math.PI / 2;
-    baseShadow.position.set(0, -0.78, 0.5);
+    baseShadow.position.set(0, -0.777, 0.5);
     pavilionGroup.add(baseShadow);
+
+    // Soft baked contact-shadow skirt tucked under all four plinth edges.
+    const skirtTextures = {
+      top: createContactSkirtTexture('top'),
+      bottom: createContactSkirtTexture('bottom'),
+      left: createContactSkirtTexture('left'),
+      right: createContactSkirtTexture('right'),
+    };
+    const skirtDepth = 2.8;
+    const skirtMat = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+    const frontSkirt = new THREE.Mesh(new THREE.PlaneGeometry(floorW - 0.4, skirtDepth), skirtMat(skirtTextures.top));
+    frontSkirt.rotation.x = -Math.PI / 2;
+    frontSkirt.position.set(0, -0.772, 13.45);
+    pavilionGroup.add(frontSkirt);
+    const rearSkirt = new THREE.Mesh(new THREE.PlaneGeometry(floorW - 0.4, skirtDepth), skirtMat(skirtTextures.bottom));
+    rearSkirt.rotation.x = -Math.PI / 2;
+    rearSkirt.position.set(0, -0.772, -12.45);
+    pavilionGroup.add(rearSkirt);
+    const leftSkirt = new THREE.Mesh(new THREE.PlaneGeometry(skirtDepth, floorD - 0.4), skirtMat(skirtTextures.right));
+    leftSkirt.rotation.x = -Math.PI / 2;
+    leftSkirt.position.set(-17.45, -0.772, 0.5);
+    pavilionGroup.add(leftSkirt);
+    const rightSkirt = new THREE.Mesh(new THREE.PlaneGeometry(skirtDepth, floorD - 0.4), skirtMat(skirtTextures.left));
+    rightSkirt.rotation.x = -Math.PI / 2;
+    rightSkirt.position.set(17.45, -0.772, 0.5);
+    pavilionGroup.add(rightSkirt);
 
     // Brass inlaid floor border trim
     const borderMat = new THREE.MeshStandardMaterial({ color: 0xC99A4E, roughness: 0.3, metalness: 0.75 });
@@ -294,49 +514,161 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       addWall(16.05, 1.25, z, 0.32, 2.5, 0.32);
     }
 
-    // Open arched roof frame: three slender trusses spring from the side pilasters, tied by a ridge and
-    // two purlins. It carries the chandeliers and the dusk string lights and keeps the cutaway view clear.
-    const TRUSS_Z = [-2.0, 2.4, 6.8];
+    // Perimeter-framed roof arches: two slender front/back ribs tied by a ridge and side purlins.
+    // The central canopy stays clear so Candidate swap arcs read without obstruction.
+    const TRUSS_Z = [-10.25, 10.45];
     const matRoof = new THREE.MeshStandardMaterial({ color: 0xBFA476, roughness: 0.42, metalness: 0.55 });
-    const ROOF_SPRING = 2.5, ROOF_APEX = 6.2, ROOF_HALF_SPAN = 16.05, PURLIN_X = 9;
+    const ROOF_SPRING = 2.5, ROOF_APEX = 6.2, ROOF_HALF_SPAN = 16.05, PURLIN_X = 14.6;
     const roofY = (x) => ROOF_SPRING + (ROOF_APEX - ROOF_SPRING) * Math.sqrt(Math.max(0, 1 - (x / ROOF_HALF_SPAN) ** 2));
-    addWall(16.05, 1.25, 6.8, 0.32, 2.5, 0.32); // pilaster under the front truss on the entrance side
     TRUSS_Z.forEach((tz) => {
+      [-ROOF_HALF_SPAN, ROOF_HALF_SPAN].forEach((sx) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.32, ROOF_SPRING, 0.32), matWallCream);
+        leg.position.set(sx, ROOF_SPRING / 2, tz);
+        leg.castShadow = false;
+        leg.receiveShadow = true;
+        pavilionGroup.add(leg);
+      });
       const pts = [];
-      for (let i = 0; i <= 48; i++) { const a = Math.PI * (i / 48); const x = Math.cos(a) * ROOF_HALF_SPAN; pts.push(new THREE.Vector3(x, roofY(x), tz)); }
-      const arch = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.085, 8, false), matRoof);
+      for (let i = 0; i <= 64; i++) {
+        const a = Math.PI * (i / 64);
+        const x = Math.cos(a) * ROOF_HALF_SPAN;
+        pts.push(new THREE.Vector3(x, roofY(x), tz));
+      }
+      const archCurve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      const arch = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 128, 0.055, 10, false), matRoof);
+      arch.castShadow = false;
       pavilionGroup.add(arch);
       const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.26, 16), matBrass);
       collar.position.set(0, ROOF_APEX, tz); pavilionGroup.add(collar);
       [-ROOF_HALF_SPAN, ROOF_HALF_SPAN].forEach((sx) => {
         const cap = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.1, 0.44), matBrass);
         cap.position.set(sx, ROOF_SPRING + 0.02, tz); pavilionGroup.add(cap);
+        const shoe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.2, 12), matBrass);
+        shoe.position.set(sx, ROOF_SPRING + 0.14, tz); shoe.castShadow = false; pavilionGroup.add(shoe);
       });
     });
-    const roofLength = TRUSS_Z[2] - TRUSS_Z[0] + 0.9, roofMidZ = (TRUSS_Z[0] + TRUSS_Z[2]) / 2;
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, roofLength), matRoof);
+    const roofLength = TRUSS_Z[TRUSS_Z.length - 1] - TRUSS_Z[0] + 0.9, roofMidZ = (TRUSS_Z[0] + TRUSS_Z[TRUSS_Z.length - 1]) / 2;
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, roofLength), matRoof);
     ridge.position.set(0, ROOF_APEX, roofMidZ); pavilionGroup.add(ridge);
     [-PURLIN_X, PURLIN_X].forEach((px) => {
-      const purlin = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, roofLength), matRoof);
+      const purlin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, roofLength), matRoof);
       purlin.position.set(px, roofY(px), roofMidZ); pavilionGroup.add(purlin);
     });
 
-    // Sparse warm string lights swagged between the trusses. They fade in only at Golden dusk.
+    // Smooth sheer ivory canopy sheet stretched over the roof ribs; no shadow or depth blocking.
+    const matRoofSheer = new THREE.MeshStandardMaterial({
+      color: 0xFAF3E8,
+      transparent: true,
+      opacity: 0.08,
+      roughness: 0.9,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const sheetCols = 36;
+    const sheetRows = 8;
+    const sheetPositions = [];
+    const sheetUvs = [];
+    const sheetIndices = [];
+    for (let row = 0; row <= sheetRows; row++) {
+      const tz = THREE.MathUtils.lerp(TRUSS_Z[0], TRUSS_Z[1], row / sheetRows);
+      for (let col = 0; col <= sheetCols; col++) {
+        const sx = THREE.MathUtils.lerp(-ROOF_HALF_SPAN, ROOF_HALF_SPAN, col / sheetCols);
+        sheetPositions.push(sx, roofY(sx) + 0.045, tz);
+        sheetUvs.push(col / sheetCols, row / sheetRows);
+        if (col < sheetCols && row < sheetRows) {
+          const a = row * (sheetCols + 1) + col;
+          const b = a + 1;
+          const c = a + sheetCols + 1;
+          const d = c + 1;
+          sheetIndices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+    const sheetGeo = new THREE.BufferGeometry();
+    sheetGeo.setAttribute('position', new THREE.Float32BufferAttribute(sheetPositions, 3));
+    sheetGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sheetUvs, 2));
+    sheetGeo.setIndex(sheetIndices);
+    sheetGeo.computeVertexNormals();
+    const roofSheer = new THREE.Mesh(sheetGeo, matRoofSheer);
+    roofSheer.castShadow = false;
+    pavilionGroup.add(roofSheer);
+
+    // Low-opacity canopy seams keep the pavilion roof legible from above without solid fill.
+    const matRoofSeam = new THREE.LineBasicMaterial({
+      color: 0x8F7250,
+      transparent: true,
+      opacity: 0.10,
+      depthWrite: false,
+    });
+    const roofSeamPoints = [];
+    const seamRows = [0.2, 0.4, 0.6, 0.8].map((f) => THREE.MathUtils.lerp(TRUSS_Z[0], TRUSS_Z[1], f));
+    seamRows.forEach((z) => {
+      for (let i = 0; i < 40; i++) {
+        const x0 = THREE.MathUtils.lerp(-ROOF_HALF_SPAN, ROOF_HALF_SPAN, i / 40);
+        const x1 = THREE.MathUtils.lerp(-ROOF_HALF_SPAN, ROOF_HALF_SPAN, (i + 1) / 40);
+        roofSeamPoints.push(new THREE.Vector3(x0, roofY(x0) + 0.075, z));
+        roofSeamPoints.push(new THREE.Vector3(x1, roofY(x1) + 0.075, z));
+      }
+    });
+    [-11.2, -5.6, 5.6, 11.2].forEach((x) => {
+      const y = roofY(x) + 0.075;
+      roofSeamPoints.push(new THREE.Vector3(x, y, TRUSS_Z[0]), new THREE.Vector3(x, y, TRUSS_Z[1]));
+    });
+    const roofSeams = new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(roofSeamPoints),
+      matRoofSeam,
+    );
+    roofSeams.renderOrder = 2;
+    pavilionGroup.add(roofSeams);
+
+    // Mandap canopy trim and seam grid stay visible at low opacity, even from Top View.
+    const matMandapSeam = new THREE.MeshBasicMaterial({
+      color: 0x9A7A52,
+      transparent: true,
+      opacity: 0.10,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mandapSeams = new THREE.Group();
+    mandapSeams.position.set(0, 4.101, -8.5);
+    [-2.64, -1.32, 0, 1.32, 2.64].forEach((x) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 2.86), matMandapSeam);
+      strip.position.set(x, 0, 0);
+      strip.castShadow = false;
+      mandapSeams.add(strip);
+    });
+    [-0.72, 0, 0.72].forEach((z) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(8.72, 0.012, 0.024), matMandapSeam);
+      strip.position.set(0, 0, z);
+      strip.castShadow = false;
+      mandapSeams.add(strip);
+    });
+    [[-4.36, 0, 0.04, 3.0], [4.36, 0, 0.04, 3.0], [0, 1.46, 8.72, 0.04], [0, -1.46, 8.72, 0.04]].forEach(([x, z, w, d]) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.014, d), matMandapSeam);
+      strip.position.set(x, 0.002, z);
+      strip.castShadow = false;
+      mandapSeams.add(strip);
+    });
+    pavilionGroup.add(mandapSeams);
+
+    // Warm fairy-light strands swagged between three high ceiling stations; Dusk only.
     const stringLights = new THREE.Group();
     scene.add(stringLights);
-    const stringWireMat = new THREE.LineBasicMaterial({ color: 0x6B5846, transparent: true, opacity: 0 });
+    const stringWireMat = new THREE.LineBasicMaterial({ color: 0x8B7355, transparent: true, opacity: 0 });
     const stringBulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.86, 0.3), transparent: true, opacity: 0 });
     const BULBS_PER_STRAND = 13;
     const strands = [];
-    for (let bay = 0; bay < 2; bay++) {
-      const z0 = TRUSS_Z[bay], z1 = TRUSS_Z[bay + 1], y = roofY(PURLIN_X) - 0.08;
+    const STRING_Z = [-10.0, -0.1, 10.25];
+    for (let bay = 0; bay < STRING_Z.length - 1; bay++) {
+      const z0 = STRING_Z[bay], z1 = STRING_Z[bay + 1], y = roofY(PURLIN_X) - 0.08;
       strands.push([new THREE.Vector3(-PURLIN_X, y, z0), new THREE.Vector3(PURLIN_X, y, z1)]);
       strands.push([new THREE.Vector3(PURLIN_X, y, z0), new THREE.Vector3(-PURLIN_X, y, z1)]);
     }
-    const stringBulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 10, 8), stringBulbMat, strands.length * BULBS_PER_STRAND);
+    const stringBulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.066, 10, 8), stringBulbMat, strands.length * BULBS_PER_STRAND);
     const bulbMatrix = new THREE.Matrix4();
     strands.forEach(([a, b], si) => {
-      const swag = (t) => { const v = a.clone().lerp(b, t); v.y -= (si % 2 ? 1.05 : 0.8) * 4 * t * (1 - t); return v; };
+      const swag = (t) => { const v = a.clone().lerp(b, t); v.y -= (si % 2 ? 0.7 : 0.55) * 4 * t * (1 - t); return v; };
       const wire = [];
       for (let i = 0; i <= 32; i++) wire.push(swag(i / 32));
       stringLights.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(wire), stringWireMat));
@@ -348,14 +680,14 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     stringLights.add(stringBulbs);
     let warmupFrames = 2;
 
-    // 3 Miniature Brass-and-Crystal Chandeliers hanging above the central aisle
+    // 3 Miniature Brass-and-Crystal Chandeliers suspended from the ridge above the central aisle
     const chandelierLights = [];
     const matCrystal = new THREE.MeshPhysicalMaterial({
       color: 0xFFF7E8, emissive: 0xFFCE78, emissiveIntensity: 0.45,
       roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.9,
     });
     // Slender chandeliers hang over the aisle; the cutaway stays open to the sky.
-    const CHANDELIER_Z = TRUSS_Z;
+    const CHANDELIER_Z = [-6.0, -0.4, 5.2];
 
     CHANDELIER_Z.forEach((cz) => {
       const cg = new THREE.Group();
@@ -382,8 +714,9 @@ export function createVenue(container, labelsLayer, onSelect, config) {
         cg.add(drop);
       }
 
-      const pt = new THREE.PointLight(0xFFD596, 1.4, 12, 1.8);
+      const pt = new THREE.PointLight(0xFFD596, 1.0, 12, 1.8);
       pt.position.set(0, 4.5, cz);
+      pt.castShadow = false;
       scene.add(pt);
       chandelierLights.push(pt);
     });
@@ -529,6 +862,32 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       diyaFlames.push(dFlame);
     });
 
+    // Four slender brass urli pedestals flanking the Mandap dais, with warm Dusk lights.
+    const urliPedestalLights = [];
+    const urliPedestalFlames = [];
+    const urliFlameMat = new THREE.MeshBasicMaterial({ color: 0xFFCB78 });
+    [[-5.15, 0.86], [5.15, 0.86], [-5.15, -0.86], [5.15, -0.86]].forEach(([ux, uz], index) => {
+      const pg = new THREE.Group();
+      pg.position.set(ux, 0.34, uz);
+      mandapGroup.add(pg);
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.11, 0.5, 12), matBrass);
+      stem.position.y = 0.25; stem.castShadow = false; pg.add(stem);
+
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.11, 0.12, 16), matBrass);
+      bowl.position.y = 0.55; bowl.castShadow = false; pg.add(bowl);
+
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.2, 8), urliFlameMat);
+      flame.position.y = 0.73; pg.add(flame);
+      urliPedestalFlames.push(flame);
+
+      const light = new THREE.PointLight(0xFFC77A, 0, 4.8, 1.9);
+      light.position.set(ux, 1.12, uz);
+      light.castShadow = false;
+      mandapGroup.add(light);
+      urliPedestalLights.push(light);
+    });
+
     // Stylized Architectural Porcelain-and-Terracotta Figures (Bride, Groom, 2 Relatives, Musician)
     function createStylizedFigure(bodyColor, accentColor, seated = false) {
       const fg = new THREE.Group();
@@ -582,7 +941,7 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     mandapGroup.add(shehnai);
 
     // =========================================================================
-    // 6. THERMAL MICRO-CLIMATE (3 PATIO HEATERS + LAWN ENTRANCE + BOKEH)
+    // 6. THERMAL MICRO-CLIMATE (PATIO HEATERS + LAWN ENTRANCE + BOKEH)
     // =========================================================================
     const thermalHalosGroup = new THREE.Group();
     pavilionGroup.add(thermalHalosGroup);
@@ -600,17 +959,48 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       return new THREE.CanvasTexture(c);
     }
 
+    function createDraughtFanTexture() {
+      const w = 256, h = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const image = ctx.createImageData(w, h);
+      const data = image.data;
+      for (let y = 0; y < h; y++) {
+        const t = 1 - y / (h - 1); // 0 at threshold near the steps, 1 fanning inward
+        const halfWidth = 0.22 + 0.70 * Math.pow(t, 0.85);
+        const fadeIn = Math.min(1, t / 0.08);
+        const fadeOut = Math.pow(Math.max(0, 1 - t), 1.35);
+        for (let x = 0; x < w; x++) {
+          const u = (x / (w - 1) - 0.5) * 2;
+          const edge = Math.max(0, 1 - Math.abs(u) / halfWidth);
+          const softEdge = edge * edge * (3 - 2 * edge);
+          const alpha = Math.min(0.68, fadeIn * fadeOut * softEdge * 0.76);
+          const core = Math.pow(edge, 4) * fadeOut * 0.14;
+          const i = (y * w + x) * 4;
+          data[i] = Math.round(174 + core * 52);
+          data[i + 1] = Math.round(222 + core * 28);
+          data[i + 2] = Math.round(249 + core * 6);
+          data[i + 3] = Math.round(Math.min(1, alpha + core) * 255);
+        }
+      }
+      ctx.putImageData(image, 0, 0);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    }
+    const draughtFanTex = createDraughtFanTexture();
+
     const warmHaloTex = createRadialTexture(
-      'rgba(240, 170, 82, 0.56)', 'rgba(215, 105, 54, 0.22)', 'rgba(207, 99, 60, 0.0)'
-    );
-    const draughtHaloTex = createRadialTexture(
-      'rgba(155, 208, 240, 0.60)', 'rgba(123, 169, 199, 0.26)', 'rgba(123, 169, 199, 0.0)'
+      'rgba(245, 158, 62, 0.76)', 'rgba(220, 108, 40, 0.40)', 'rgba(214, 97, 42, 0.0)'
     );
 
     const heaterPoolTex = createRadialTexture(
-      'rgba(250, 168, 64, 0.96)', 'rgba(240, 146, 58, 0.42)', 'rgba(232, 132, 48, 0.0)'
+      'rgba(255, 194, 80, 0.96)', 'rgba(244, 148, 48, 0.74)', 'rgba(232, 118, 32, 0.0)'
     );
     const heaterLights = [];
+    const heaterHaloMaterials = [];
+    const heaterPoolMaterials = [];
     HEATER_POSITIONS.forEach((hPos) => {
       const hg = new THREE.Group();
       hg.position.copy(hPos);
@@ -633,70 +1023,57 @@ export function createVenue(container, labelsLayer, onSelect, config) {
 
       const pt = new THREE.PointLight(0xFFA84C, 4.6, 16, 1.6);
       pt.position.set(hPos.x, 2.75, hPos.z);
+      pt.castShadow = false;
       scene.add(pt);
       heaterLights.push(pt);
 
-      const disc = new THREE.Mesh(
-        new THREE.PlaneGeometry(15.2, 15.2),
-        new THREE.MeshBasicMaterial({ map: warmHaloTex, transparent: true, depthWrite: false })
-      );
+      const discMat = new THREE.MeshBasicMaterial({ map: warmHaloTex, transparent: true, opacity: 0.92, depthWrite: false });
+      heaterHaloMaterials.push(discMat);
+      const disc = new THREE.Mesh(new THREE.PlaneGeometry(15.8, 15.8), discMat);
       disc.rotation.x = -Math.PI / 2;
       disc.position.set(hPos.x + (hPos.x < 0 ? 1.8 : -1.8), 0.055, hPos.z + (hPos.z < 0 ? 1.6 : -1.2));
       thermalHalosGroup.add(disc);
 
       // Soft amber pool on the floor directly beneath the heater
-      const pool = new THREE.Mesh(
-        new THREE.PlaneGeometry(8.4, 8.4),
-        new THREE.MeshBasicMaterial({ map: heaterPoolTex, transparent: true, depthWrite: false })
-      );
+      const poolMat = new THREE.MeshBasicMaterial({ map: heaterPoolTex, transparent: true, opacity: 1, depthWrite: false });
+      heaterPoolMaterials.push(poolMat);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 9.2), poolMat);
       pool.rotation.x = -Math.PI / 2;
       pool.position.set(hPos.x, 0.062, hPos.z);
       thermalHalosGroup.add(pool);
     });
 
-    // Aisle-aligned lawn entrance from backend hall coordinates.
-    const doorGroup = new THREE.Group();
-    doorGroup.position.set(ENTRANCE_POS.x, 0.04, ENTRANCE_POS.z);
-    doorGroup.rotation.y = -Math.PI / 2;
-    pavilionGroup.add(doorGroup);
-
-    const postGeo = new THREE.BoxGeometry(0.28, 2.7, 0.28);
-    [-1.7, 1.7].forEach((pz) => {
-      const p = new THREE.Mesh(postGeo, matWallCream);
-      p.position.set(0, 1.35, pz);
-      doorGroup.add(p);
+    // Low sandstone-and-brass threshold bollards flank the entrance steps.
+    const thresholdSlab = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.07, 0.34), matArrivalStep);
+    thresholdSlab.position.set(ENTRANCE_POS.x, 0.075, ENTRANCE_POS.z + 0.56);
+    thresholdSlab.castShadow = false;
+    thresholdSlab.receiveShadow = true;
+    pavilionGroup.add(thresholdSlab);
+    [-1.38, 1.38].forEach((offset) => {
+      const bg = new THREE.Group();
+      bg.position.set(ENTRANCE_POS.x + offset, 0.04, ENTRANCE_POS.z + 0.62);
+      pavilionGroup.add(bg);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.48, 14), matArrivalStep);
+      base.position.y = 0.24; base.castShadow = false; base.receiveShadow = true; bg.add(base);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.045, 16), matBrass);
+      collar.position.y = 0.50; collar.castShadow = false; bg.add(collar);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), matBrass);
+      finial.position.y = 0.60; finial.castShadow = false; bg.add(finial);
     });
-    const doorLeafGeo = new THREE.BoxGeometry(0.08, 2.45, 1.55);
-    const leaf1 = new THREE.Mesh(doorLeafGeo, matGlass);
-    leaf1.position.set(0.65, 1.25, -2.1); leaf1.rotation.y = 0.65; doorGroup.add(leaf1);
-    const leaf2 = new THREE.Mesh(doorLeafGeo, matGlass);
-    leaf2.position.set(0.65, 1.25, 2.1); leaf2.rotation.y = -0.65; doorGroup.add(leaf2);
 
-    const draughtDisc = new THREE.Mesh(
-      new THREE.PlaneGeometry(13.6, 12.4),
-      new THREE.MeshBasicMaterial({ map: draughtHaloTex, transparent: true, depthWrite: false })
-    );
-    draughtDisc.rotation.x = -Math.PI / 2;
-    draughtDisc.position.set(ENTRANCE_POS.x, 0.055, ENTRANCE_POS.z - 2.7);
-    thermalHalosGroup.add(draughtDisc);
-
-    // Pale frost-blue threshold and inward chevrons: where the cold comes in from the lawn
-    const frostMat = (opacity) => new THREE.MeshBasicMaterial({ color: 0x9FD4F2, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
-    const threshold = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 0.92), frostMat(0.96));
-    threshold.rotation.x = -Math.PI / 2;
-    threshold.position.set(ENTRANCE_POS.x, 0.064, ENTRANCE_POS.z - 0.3);
-    thermalHalosGroup.add(threshold);
-    const chevronShape = new THREE.Shape();
-    [[0, 0.55], [-0.42, 0.1], [-0.42, -0.12], [0, 0.32], [0.42, -0.12], [0.42, 0.1]].forEach(([cx, cy], i) => i ? chevronShape.lineTo(cx, cy) : chevronShape.moveTo(cx, cy));
-    const chevronGeo = new THREE.ShapeGeometry(chevronShape);
-    const doorChevrons = [0.96, 0.74, 0.54].map((opacity, i) => {
-      const chevron = new THREE.Mesh(chevronGeo, frostMat(opacity));
-      chevron.rotation.x = -Math.PI / 2;
-      chevron.position.set(ENTRANCE_POS.x, 0.064, ENTRANCE_POS.z - 0.68 - i * 0.72);
-      chevron.userData.baseOpacity = opacity;
-      thermalHalosGroup.add(chevron);
-      return chevron;
+    // Feathered directional frost-blue fan pulling gently inward from the front steps.
+    const draughtFanMat = new THREE.MeshBasicMaterial({
+      map: draughtFanTex,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      side: THREE.DoubleSide,
     });
+    const draughtFan = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 10.4), draughtFanMat);
+    draughtFan.rotation.x = -Math.PI / 2;
+    draughtFan.position.set(ENTRANCE_POS.x, 0.066, ENTRANCE_POS.z + 0.6 - 5.2);
+    draughtFan.renderOrder = 1;
+    thermalHalosGroup.add(draughtFan);
 
     const breezeRibbons = [];
     for (let i = 0; i < 3; i++) {
@@ -707,8 +1084,8 @@ export function createVenue(container, labelsLayer, onSelect, config) {
         new THREE.Vector3(ENTRANCE_POS.x + (i - 1) * 0.12, 0.24 + i * 0.12, ENTRANCE_POS.z - 4.3),
       ]);
       const ribbon = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 28, 0.045, 8, false),
-        new THREE.MeshBasicMaterial({ color: 0x9FD4F2, transparent: true, opacity: 0.5 })
+        new THREE.TubeGeometry(curve, 28, 0.038, 8, false),
+        new THREE.MeshBasicMaterial({ color: 0x96D6FA, transparent: true, opacity: 0.34 })
       );
       thermalHalosGroup.add(ribbon);
       breezeRibbons.push(ribbon);
@@ -768,6 +1145,16 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     const vaseGeo = new THREE.CylinderGeometry(0.045, 0.07, 0.3, 10);
     const bloomGeo = new THREE.IcosahedronGeometry(0.085, 1);
     const bloomMats = [0xFFF9EE, 0xEDD7CC, 0xE4BC91].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+    const tableContactTex = createRadialTexture(
+      'rgba(54, 38, 23, 0.58)', 'rgba(54, 38, 23, 0.32)', 'rgba(54, 38, 23, 0.0)'
+    );
+    const tableContactMat = new THREE.MeshBasicMaterial({
+      map: tableContactTex,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+    });
+    const tableContactGeo = new THREE.PlaneGeometry(3.5, 3.5);
 
     const teaLightGeo = new THREE.SphereGeometry(0.05, 8, 8);
     const teaLightMat = new THREE.MeshBasicMaterial({ color: 0xFFD17A });
@@ -775,11 +1162,21 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     pavilionGroup.add(teaLightsInstanced);
 
     state.tables.forEach((t, index) => {
+      const root = new THREE.Group();
+      root.position.set(t.x, 0.04, t.z);
+      tablesGroup.add(root);
       const g = new THREE.Group();
-      g.position.set(t.x, 0.04, t.z);
-      tablesGroup.add(g);
+      const clusterScale = 0.89;
+      g.scale.setScalar(clusterScale);
+      root.add(g);
 
       const radius = t.capacity === 12 ? 0.86 : (t.capacity === 10 ? 0.78 : 0.70);
+
+      const contact = new THREE.Mesh(tableContactGeo, tableContactMat);
+      contact.rotation.x = -Math.PI / 2;
+      contact.position.y = 0.004;
+      contact.renderOrder = 0;
+      root.add(contact);
 
       const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.06, 20), matBrass);
       foot.position.y = 0.03; g.add(foot);
@@ -824,17 +1221,63 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       rim.position.y = 0.76;
       g.add(rim);
 
-      // Floor status ring
+      // Floor status ring: accessible blue when relevant, otherwise reserved for constraint highlighting.
       const haloRingMat = new THREE.MeshBasicMaterial({
-        color: t.accessible ? 0x327070 : 0xCF633C,
+        color: t.accessible ? 0x3E8FB8 : 0xCF633C,
         transparent: true,
-        opacity: t.accessible ? 0.24 : 0.0,
+        opacity: t.accessible ? 0.42 : 0.0,
         side: THREE.DoubleSide,
+        depthWrite: false,
       });
-      const haloRing = new THREE.Mesh(new THREE.RingGeometry(radius + 0.24, radius + 0.36, 32), haloRingMat);
+      const haloRadius = (radius + 0.58) * clusterScale;
+      const haloRing = new THREE.Mesh(
+        new THREE.RingGeometry(haloRadius - 0.07, haloRadius, 44),
+        haloRingMat,
+      );
       haloRing.rotation.x = -Math.PI / 2;
-      haloRing.position.y = 0.02;
-      g.add(haloRing);
+      haloRing.position.y = 0.018;
+      root.add(haloRing);
+      if (t.accessible) haloRing.userData.accessible = true;
+
+      // Unmistakable terracotta + gold selection halo directly beneath the active table.
+      const selectionHalo = new THREE.Group();
+      selectionHalo.position.y = 0.022;
+      selectionHalo.visible = false;
+      const selRadius = (radius + 0.80) * clusterScale;
+      const selMat = new THREE.MeshBasicMaterial({
+        color: 0xE0703C,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+      });
+      const selRing = new THREE.Mesh(
+        new THREE.RingGeometry(selRadius - 0.105, selRadius, 56),
+        selMat,
+      );
+      selRing.rotation.x = -Math.PI / 2;
+      selectionHalo.add(selRing);
+      const selGoldMat = new THREE.MeshBasicMaterial({
+        color: 0xF2C57A,
+        transparent: true,
+        opacity: 0.68,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+      });
+      const selGold = new THREE.Mesh(
+        new THREE.RingGeometry(selRadius + 0.025, selRadius + 0.06, 56),
+        selGoldMat,
+      );
+      selGold.rotation.x = -Math.PI / 2;
+      selectionHalo.add(selGold);
+      selectionHalo.userData.baseScale = 1;
+      root.add(selectionHalo);
 
       // Sculpted Banquet Chairs
       const chairDist = radius + 0.34;
@@ -858,12 +1301,21 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       }
 
       // Position instanced tea-light candle
-      dummy.position.set(t.x + 0.25, 0.85, t.z + 0.12);
-      dummy.scale.setScalar(1);
+      dummy.position.set(t.x + 0.25 * clusterScale, 0.04 + 0.85 * clusterScale, t.z + 0.12 * clusterScale);
+      dummy.scale.setScalar(clusterScale);
       dummy.updateMatrix();
       teaLightsInstanced.setMatrixAt(index, dummy.matrix);
 
-      tableMeshes.set(t.id, { group: g, cloth, rim, haloRing, baseY: 0.04, index });
+      tableMeshes.set(t.id, {
+        group: g,
+        root,
+        cloth,
+        rim,
+        haloRing,
+        selectionHalo,
+        baseY: 0.04,
+        index,
+      });
     });
 
     // =========================================================================
@@ -948,8 +1400,8 @@ export function createVenue(container, labelsLayer, onSelect, config) {
 
         let clothColor = 0xFBF7F0;
         let rimColor = t.zone === 'Warm' ? 0xD8B47C : (t.zone === 'Draught' ? 0x9BBAD0 : 0xD8C7AF);
-        let ringColor = t.accessible ? 0x327070 : 0xCF633C;
-        let ringOpacity = t.accessible ? 0.22 : 0.0;
+        let ringColor = t.accessible ? 0x3E8FB8 : 0xCF633C;
+        let ringOpacity = t.accessible ? 0.42 : 0.0;
         let targetY = tm.baseY;
 
         if (isCandidate && !isNew && !isDisplaced && !isSelected) {
@@ -964,13 +1416,22 @@ export function createVenue(container, labelsLayer, onSelect, config) {
         }
 
         if (isDiffFocused) { ringOpacity = 0.96; targetY = tm.baseY + 0.18; }
-        if (isSelected) { rimColor = 0x26201B; ringColor = 0x26201B; ringOpacity = 0.52; targetY = tm.baseY + 0.15; }
-        else if (isHovered) { rimColor = 0xCF633C; targetY = Math.max(targetY, tm.baseY + 0.08); }
+        if (isSelected) {
+          rimColor = t.accessible ? 0x3E8FB8 : 0x8A4228;
+          ringColor = t.accessible ? 0x3E8FB8 : 0xCF633C;
+          ringOpacity = 0.74;
+          targetY = tm.baseY + 0.15;
+        } else if (isHovered) {
+          rimColor = 0xCF633C;
+          targetY = Math.max(targetY, tm.baseY + 0.08);
+        }
 
         tm.cloth.material.color.setHex(clothColor);
         tm.rim.material.color.setHex(rimColor);
         tm.haloRing.material.color.setHex(ringColor);
         tm.haloRing.material.opacity = ringOpacity;
+        tm.selectionHalo.visible = isSelected;
+        tm.selectionHalo.userData.selected = isSelected;
         // Color and floor rings highlight the plan; furniture never levitates.
         tm.group.userData.targetY = tm.baseY;
       });
@@ -1018,7 +1479,7 @@ export function createVenue(container, labelsLayer, onSelect, config) {
 
     // Two kinds of thermal markers that explain the winter trade-off at a glance.
     const zoneChips = [
-      ...HEATER_POSITIONS.map((h, index) => ({ pos: new THREE.Vector3(h.x, 3.55, h.z), text: config.heaters?.[index]?.label ?? 'Heater', kind: 'warm' })),
+      ...HEATER_POSITIONS.map((h, index) => ({ pos: new THREE.Vector3(h.x * 0.97, 4.65, h.z * 0.97), text: config.heaters?.[index]?.label ?? 'Heater', kind: 'warm' })),
       { pos: new THREE.Vector3(ENTRANCE_POS.x, 3.05, ENTRANCE_POS.z), text: entranceConfig.label, kind: 'frost' },
     ].map((chip) => {
       const el = document.createElement('div');
@@ -1116,8 +1577,28 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     const floorTexture = new THREE.CanvasTexture(texCanvas); floorTexture.colorSpace = THREE.SRGBColorSpace;
     floorTexture.wrapS = floorTexture.wrapT = THREE.RepeatWrapping; floorTexture.repeat.set(12,9); matTravertine.map = floorTexture;
     const timer = new THREE.Timer();
-    const sunColorMorning = new THREE.Color(0xFFF6E6);
+    const sunColorMorning = new THREE.Color(0xFFF3DF);
     const sunColorDusk = new THREE.Color(0xFFB86C);
+    const hemiSkyMorning = new THREE.Color(0xFFF7EC);
+    const hemiSkyDusk = new THREE.Color(0x78655B);
+    const hemiGroundMorning = new THREE.Color(0xD8C9B6);
+    const hemiGroundDusk = new THREE.Color(0x4A382A);
+    const floorMorningColor = new THREE.Color(0xCCBBA3);
+    const floorDuskColor = new THREE.Color(0x7E644D);
+    const stepMorningColor = new THREE.Color(0xCBB9A0);
+    const stepDuskColor = new THREE.Color(0xB39679);
+    const flagMorningColor = new THREE.Color(0xFFFFFF);
+    const flagDuskColor = new THREE.Color(0xB79B7E);
+    const lawnMorningColor = new THREE.Color(0x7B8E69);
+    const lawnDuskColor = new THREE.Color(0x1E2A1E);
+    const stageMorningColor = new THREE.Color(0xF8F2E8);
+    const stageDuskColor = new THREE.Color(0xB79370);
+    const plinthMorningColor = new THREE.Color(0xD0BDA7);
+    const plinthDuskColor = new THREE.Color(0x6A5240);
+    const wallMorningColor = new THREE.Color(0xF0E5D6);
+    const wallDuskColor = new THREE.Color(0xD2BBA4);
+    const fairyDayColor = new THREE.Color(0xF2D49A);
+    const fairyDuskColor = new THREE.Color().setRGB(1.55, 0.98, 0.38);
     const MOOD_TRANSITION_SECONDS = 0.7;
     const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let reduceMotion = Boolean(reduceMotionQuery?.matches);
@@ -1130,19 +1611,72 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       const m = moodBlend;
       scene.background.copy(bgMorning).lerp(bgDusk, m);
       scene.fog.color.copy(scene.background);
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(0.94, 1.15, m);
       sunLight.color.copy(sunColorMorning).lerp(sunColorDusk, m);
-      sunLight.intensity = THREE.MathUtils.lerp(1.48, 0.55, m);
-      hemiLight.intensity = THREE.MathUtils.lerp(1.15, 0.48, m);
-      scene.environmentIntensity = THREE.MathUtils.lerp(0.52, 0.30, m);
-      stageWarmLight.intensity = THREE.MathUtils.lerp(3.0, 8.2, m);
+      sunLight.intensity = THREE.MathUtils.lerp(1.32, 0.06, m);
+      duskKeyLight.color.set(0xFFE2BE);
+      duskKeyLight.intensity = THREE.MathUtils.lerp(0, 0.75, m);
+      hemiLight.color.copy(hemiSkyMorning).lerp(hemiSkyDusk, m);
+      hemiLight.groundColor.copy(hemiGroundMorning).lerp(hemiGroundDusk, m);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.78, 0.95, m);
+      fillLight.intensity = THREE.MathUtils.lerp(0.24, 0.16, m);
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.40, 0.36, m);
+      stageWarmLight.intensity = THREE.MathUtils.lerp(1.6, 9.4, m);
+      wallWashLights.forEach((lt) => {
+        lt.intensity = m * 6.2;
+      });
       chandelierLights.forEach((lt) => {
-        lt.intensity = THREE.MathUtils.lerp(1.2, 4.2, m);
+        lt.intensity = THREE.MathUtils.lerp(1.0, 5.0, m);
       });
       heaterLights.forEach((lt, idx) => {
-        lt.intensity = THREE.MathUtils.lerp(4.0, 9.2, m) + Math.sin(elapsed * 2.6 + idx * 1.5) * 0.45;
+        lt.intensity = THREE.MathUtils.lerp(4.8, 8.2, m) + Math.sin(elapsed * 2.6 + idx * 1.5) * 0.38;
+      });
+      heaterHaloMaterials.forEach((mat) => {
+        mat.opacity = THREE.MathUtils.lerp(0.80, 0.92, m);
+      });
+      heaterPoolMaterials.forEach((mat) => {
+        mat.opacity = THREE.MathUtils.lerp(0.86, 0.93, m);
+      });
+      draughtFanMat.opacity = THREE.MathUtils.lerp(0.32, 0.68, m);
+      urliPedestalLights.forEach((lt, idx) => {
+        lt.intensity = m * (3.2 + Math.sin(elapsed * 5.2 + idx * 1.3) * 0.32);
+      });
+      urliFlameMat.color.setRGB(
+        THREE.MathUtils.lerp(0.95, 1.85, m),
+        THREE.MathUtils.lerp(0.64, 1.08, m),
+        THREE.MathUtils.lerp(0.28, 0.42, m),
+      );
+      urliPedestalFlames.forEach((flame, idx) => {
+        const s = 0.94 + Math.sin(elapsed * 7.2 + idx * 1.7) * 0.1;
+        flame.scale.set(1, s, 1);
+      });
+      matCrystal.emissiveIntensity = THREE.MathUtils.lerp(0.36, 1.22, m);
+      fairyMat.color.copy(fairyDayColor).lerp(fairyDuskColor, m);
+      stringBulbMat.color.setRGB(
+        THREE.MathUtils.lerp(1.18, 1.72, m),
+        THREE.MathUtils.lerp(0.68, 0.98, m),
+        THREE.MathUtils.lerp(0.25, 0.38, m),
+      );
+      goldenMotes.material.opacity = THREE.MathUtils.lerp(0.3, 0.78, m);
+      matTravertine.color.copy(floorMorningColor).lerp(floorDuskColor, m);
+      matArrivalStep.color.copy(stepMorningColor).lerp(stepDuskColor, m);
+      matFlagstone.color.copy(flagMorningColor).lerp(flagDuskColor, m);
+      matLawn.color.copy(lawnMorningColor).lerp(lawnDuskColor, m);
+      matRoofSheer.opacity = THREE.MathUtils.lerp(0.08, 0.18, m);
+      matRoofSeam.opacity = THREE.MathUtils.lerp(0.10, 0.18, m);
+      matMandapSeam.opacity = THREE.MathUtils.lerp(0.10, 0.18, m);
+      matMarbleStage.color.copy(stageMorningColor).lerp(stageDuskColor, m);
+      matPlinthSide.color.copy(plinthMorningColor).lerp(plinthDuskColor, m);
+      matWallCream.color.copy(wallMorningColor).lerp(wallDuskColor, m);
+      diyaFlames.forEach((flame) => {
+        flame.material.color.setRGB(
+          THREE.MathUtils.lerp(0.95, 1.85, m),
+          THREE.MathUtils.lerp(0.66, 1.12, m),
+          THREE.MathUtils.lerp(0.26, 0.42, m),
+        );
       });
       stringLights.visible = m > 0.01 || warmupFrames > 0;
-      stringBulbMat.opacity = m * (0.9 + Math.sin(elapsed * 1.7) * 0.06);
+      stringBulbMat.opacity = m * (0.94 + Math.sin(elapsed * 1.7) * 0.05);
       stringWireMat.opacity = m * 0.55;
       return m === target ? (target === 1 ? 'dusk' : 'day') : null;
     }
@@ -1201,10 +1735,14 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       }
       controls.update();
 
-      // Smooth Table Elevation
+      // Smooth Table Elevation + gentle selection halo pulse
       tableMeshes.forEach((tm) => {
         const ty = tm.group.userData.targetY ?? tm.baseY;
         tm.group.position.y += (ty - tm.group.position.y) * 0.14;
+        if (tm.selectionHalo.visible) {
+          const pulse = 0.94 + Math.sin(elapsed * 3.2) * 0.06;
+          tm.selectionHalo.scale.setScalar(pulse);
+        }
       });
 
       // Lively Mandap: Subtle Figure Motion + Diya Flicker + Twinkling Fairy Curtain
@@ -1241,11 +1779,10 @@ export function createVenue(container, labelsLayer, onSelect, config) {
 
       // Animated Draught Breeze Ribbons
       if (state.showHalos) {
+        draughtFanMat.opacity = THREE.MathUtils.lerp(0.32, 0.68, moodBlend)
+          + Math.sin(elapsed * 1.9) * 0.035;
         breezeRibbons.forEach((r, i) => {
-          r.material.opacity = 0.38 + Math.sin(elapsed * 2.2 + i * 1.2) * 0.16;
-        });
-        doorChevrons.forEach((c, i) => {
-          c.material.opacity = c.userData.baseOpacity * (0.72 + Math.sin(elapsed * 2.0 + i * 1.1) * 0.28);
+          r.material.opacity = 0.26 + Math.sin(elapsed * 2.2 + i * 1.2) * 0.07;
         });
       }
 
@@ -1269,8 +1806,10 @@ export function createVenue(container, labelsLayer, onSelect, config) {
       if (w >= 900) camera.setViewOffset(w, h, Math.min(150, w * 0.11), 26, w, h); else camera.clearViewOffset();
       camera.updateProjectionMatrix(); renderer.setSize(w, h); composer.setSize(w, h);
       if (state.activeCameraPreset === 'glasshouse') {
-        const factor = Math.max(1.2, 1.48 / camera.aspect);
-        CAMERA_PRESETS.glasshouse.pos.set(19*factor,20.5*factor,24*factor);
+        const factor = Math.max(1.36, 1.52 / camera.aspect);
+        CAMERA_PRESETS.glasshouse.pos
+          .copy(CAMERA_PRESETS.glasshouse.target)
+          .addScaledVector(GLASSHOUSE_OFFSET, factor);
         if (!cameraModified && !cameraLerp) camera.position.copy(CAMERA_PRESETS.glasshouse.pos);
       }
     }
@@ -1316,7 +1855,7 @@ export function createVenue(container, labelsLayer, onSelect, config) {
     matPlinthSide.map=floorTexture; matPlinthSide.needsUpdate=true; matWallCream.map=floorTexture; matWallCream.needsUpdate=true;
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene,camera));
-    const bloom=new UnrealBloomPass(new THREE.Vector2(container.clientWidth,container.clientHeight),.12,.35,1.1);
+    const bloom=new UnrealBloomPass(new THREE.Vector2(container.clientWidth,container.clientHeight),.095,.28,1.08);
     composer.addPass(bloom); composer.addPass(new OutputPass());
     // Lower the bloom resolution, preserving crisp table tags as HTML.
     const observer = new ResizeObserver(fit); observer.observe(container); fit();
@@ -1379,7 +1918,10 @@ export function createVenue(container, labelsLayer, onSelect, config) {
         renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
         renderer.domElement.removeEventListener('dblclick', handleTableDoubleClick);
         controls.dispose();
-        const textures = new Set([floorTexture, envTex, warmHaloTex, draughtHaloTex, heaterPoolTex]);
+        const textures = new Set([
+          floorTexture, envTex, warmHaloTex, draughtFanTex, heaterPoolTex, tableContactTex,
+          lawnMap, lawnBump, flagstoneTexture, ...Object.values(skirtTextures),
+        ]);
         const geometries = new Set();
         const materials = new Set();
         scene.traverse((object) => {

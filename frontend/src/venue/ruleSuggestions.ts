@@ -89,8 +89,16 @@ function matchParties(rawText: string, model: VenueModel) {
   const idPattern = /\bP\s*(\d{1,3})\b/gi;
   const idMatches = new Set<string>();
   for (const match of rawText.matchAll(idPattern)) {
-    const id = `P${(match[1] ?? "").padStart(2, "0")}`;
-    if (model.parties.some((party) => party.id.toUpperCase() === id)) idMatches.add(id);
+    const digits = match[1] ?? "";
+    for (const candidate of [
+      `P${digits}`,
+      `P${digits.padStart(2, "0")}`,
+      `P${digits.padStart(3, "0")}`,
+    ]) {
+      if (model.parties.some((party) => party.id.toUpperCase() === candidate)) {
+        idMatches.add(candidate);
+      }
+    }
   }
   return model.parties.filter((party) => {
     if (idMatches.has(party.id)) return true;
@@ -132,6 +140,29 @@ export function parseRuleSuggestion(rawText: string, model: VenueModel): RuleSug
         matchedParties.length >= 2
           ? "Draft ready. Review both families and save when it looks right."
           : "Matched fewer than two families. Add another family in the editor before saving.",
+    };
+  }
+
+  const hasExplicitLock = /\b(lock|locked|pin|fix|reserve)\b/.test(normalized);
+  if (hasExplicitLock && matchedTables.length > 0) {
+    const table = matchedTables[0] ?? null;
+    return {
+      draft: {
+        kind: "lock_table",
+        parties: matchedParties.slice(0, 1).map((party) => party.id),
+        strength: "hard",
+        weight: 10,
+        tableId: table?.id ?? null,
+        minComfort: null,
+        label: table
+          ? `Lock ${joinNames(names)} to ${tableReference(table)}`
+          : `Lock ${joinNames(names)} to a table`,
+        sourceText: text,
+      },
+      hint:
+        table && matchedParties.length === 1
+          ? "Draft ready. Confirm the family and locked table."
+          : "Choose one family and a table in the editor before saving.",
     };
   }
 
